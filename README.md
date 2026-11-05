@@ -4,4 +4,6 @@ This project is called 1111, inspired by our 2 favourite numbers, `1` and `4`. N
 
 # DIRTY DEEDS DONE DIRT CHEAP
 
+![alt text](http://url/to/img.png)
+
 
