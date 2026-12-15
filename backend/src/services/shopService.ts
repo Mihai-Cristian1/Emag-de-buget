@@ -2,6 +2,7 @@ import type { Db } from '../db/connection';
 import { AppError } from '../middlewares/errorHandler';
 import { ListingRepository } from '../repositories/listingRepository';
 import { ShopRepository } from '../repositories/shopRepository';
+import type { RealtimeBus } from '../realtime/realtimeBus';
 import type { StorageService } from '../storage/StorageService';
 import type {
   AdminShopDTO,
@@ -21,6 +22,7 @@ export interface ShopServiceOptions {
   db: Db;
   storage: StorageService;
   pricingService: PricingService;
+  realtimeBus?: RealtimeBus;
   now?: () => Date;
 }
 
@@ -35,6 +37,7 @@ export class ShopService {
   private readonly listings: ListingRepository;
   private readonly storage: StorageService;
   private readonly pricingService: PricingService;
+  private readonly realtimeBus: RealtimeBus | undefined;
   private readonly now: () => Date;
 
   constructor(options: ShopServiceOptions) {
@@ -42,6 +45,7 @@ export class ShopService {
     this.listings = new ListingRepository(options.db);
     this.storage = options.storage;
     this.pricingService = options.pricingService;
+    this.realtimeBus = options.realtimeBus;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -87,7 +91,7 @@ export class ShopService {
       throw new AppError(409, 'SHOP_ALREADY_EXISTS', 'You already have a shop.');
     }
     const nowIso = this.now().toISOString();
-    return this.shops.create({
+    const shop = this.shops.create({
       ownerId,
       name: input.name,
       description: input.description,
@@ -95,6 +99,8 @@ export class ShopService {
       createdAt: nowIso,
       updatedAt: nowIso,
     });
+    this.realtimeBus?.emitShopUpdated({ shopId: shop.id });
+    return shop;
   }
 
   updateVendorShop(ownerId: number, rawInput: unknown): ShopDTO {
@@ -119,6 +125,7 @@ export class ShopService {
     if (!updated) {
       throw new AppError(404, 'SHOP_NOT_FOUND', 'Shop not found.');
     }
+    this.realtimeBus?.emitShopUpdated({ shopId: updated.id });
     return updated;
   }
 
@@ -155,6 +162,7 @@ export class ShopService {
     if (shop.logoUrl) {
       await this.safeDelete(shop.logoUrl);
     }
+    this.realtimeBus?.emitShopUpdated({ shopId: updated.id });
     return updated;
   }
 
@@ -184,6 +192,7 @@ export class ShopService {
     if (!updated) {
       throw new AppError(404, 'SHOP_NOT_FOUND', 'Shop not found.');
     }
+    this.realtimeBus?.emitShopUpdated({ shopId: updated.id });
     return updated;
   }
 
@@ -197,6 +206,7 @@ export class ShopService {
       ...this.listings.listCoverUrlsByShopId(shopId),
     ];
     this.shops.delete(shopId);
+    this.realtimeBus?.emitShopUpdated({ shopId, deleted: true });
     for (const url of mediaUrls) {
       await this.safeDelete(url);
     }

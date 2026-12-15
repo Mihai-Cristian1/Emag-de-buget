@@ -5,11 +5,11 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 ## Snapshot
 
 - **Last updated:** 2026-12-15
-- **Current phase:** M5 complete → ready to start **M6 — Admin operations, vendor orders, polish**
-- **Overall state:** Full customer purchase flow works end-to-end: cross-shop cart with 2h price locks/expiry/refresh, atomic mock checkout with stock decrement and unique mock keys, order history/detail with live PENDING→DELIVERED countdown, confirmation email in local outbox, admin dev mailbox API, Socket.IO stock/order events, pricing engine/live prices from M4, shops/catalog/media from M3, auth/roles/approval from M2.
+- **Current phase:** M6 complete → ready to start **M7 — Final QA, documentation, and polish**
+- **Overall state:** Feature-complete for the demo: auth/roles/vendor approval, shops/catalog/media storage, personalized live pricing with luck/pity, cart 2h price locks, atomic mock checkout/orders/keys/confirmation email, live order/stock/catalog/account events, admin account management/approval, admin shop management, vendor orders, demo mailbox UI and API, idempotent demo seed script.
 - **Environment verified:** Node.js `v22.23.4`, npm `10.9.9`, npx available, git configured (`Toastu`). Angular CLI 22.3.1 available locally in `frontend/node_modules` (scaffolded via npx; no global `ng` needed). Docker not installed/needed. npm registry reachable.
 - **Versions installed:** Angular 22.3.x / Material 22.3.3 / socket.io-client / Vitest 5 via Angular CLI; Express 5.3 / TypeScript 6 / better-sqlite3 / Socket.IO / bcryptjs / jsonwebtoken / zod / multer / Vitest 5 / ESLint 10 backend (dev `socket.io-client` for realtime tests).
-- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 `7205bab`; M1 `d33f45a`; M2 `60fdb41`; M3 `7b33248`; M4 `7b08cfc`; M5 local commit contains cart/orders/realtime/email.
+- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 `7205bab`; M1 `d33f45a`; M2 `60fdb41`; M3 `7b33248`; M4 `7b08cfc`; M5 `3927815`; M6 local commit contains admin/vendor/realtime/demo seed/polish.
 
 ## Milestone status
 
@@ -21,8 +21,8 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 | M3 — Shops, catalog, media storage | ✅ Complete | Vendor shop/listing CRUD + logo/cover uploads; catalog filters/detail; admin shops table; storage cleanup; multer validation |
 | M4 — Personalized pricing engine + live updates | ✅ Complete | PricingEngine/Service/scheduler/history, Socket.IO auth + `price:updated`, price/luck/pity UI, heartbeat/realtime Angular services |
 | M5 — Cart, locks, checkout, orders, real-time, email | ✅ Complete | Cart locks/expiry/refresh, atomic checkout/keys/emails, delivery scheduler + socket stock/order events, cart/orders UI |
-| M6 — Admin operations, vendor orders, polish | ⬜ Not started | Next: admin users/approval API+UI, vendor orders, dev mailbox UI, catalog realtime events for vendor/admin edits, demo seed, polish |
-| M7 — Final QA, documentation, polish | ⬜ Not started | |
+| M6 — Admin operations, vendor orders, polish | ✅ Complete | Admin users API/UI + protections, vendor orders API/UI, dev mailbox UI, catalog/user realtime events, demo seed script, responsive toolbar/home polish |
+| M7 — Final QA, documentation, polish | ⬜ Not started | Next: full clean test/lint/typecheck/build sweep, runtime smoke of full flow, README/PROGRESS/MENTAL_MAP final pass, local commit |
 
 ### M0 checklist
 - [x] AGENTS.md rules, conventions, guardrails, non-goals
@@ -89,13 +89,20 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 - [x] Tests: backend 14 files / 59 tests pass (cart/locks/checkout/rollback/email/keys/scheduler/dev mailbox/socket stock+order events); frontend 7 files / 19 tests pass; lint/typecheck/build pass both
 - [x] Local commit (no push)
 
-### M6 checklist (next)
-- [ ] Admin user API: `GET /api/admin/users` account table (incl. luck summary, no hashes), `PATCH /api/admin/users/:id` edit username/email/isActive/approvalStatus (approve/reject vendors; self/last-admin protections), `DELETE /api/admin/users/:id` non-admin delete; emit `user:updated` via bus/socket
-- [ ] Vendor orders API `GET /api/vendor/orders` with own-shop item subset; admin users UI (`/admin/users`) table edit/approve/reject/delete; vendor orders section in vendor dashboard; dev mailbox UI `/dev-mailbox`
-- [ ] Realtime catalog events via realtimeBus: vendor/admin listing/shop edits emit `listing:updated`/`shop:updated`/`stock:updated` to catalog room; admin user changes emit `user:updated` to user/admin rooms; clients refresh live; pending vendors/accounts reflect changes
-- [ ] Demo seed script extension: demo shops/listings with images/stock (plus existing admin) for offline demo
-- [ ] Polish: loading/empty/error states, responsive dark Material refinements, navigation/admin landing, bug fixes; all five course features demonstrable
-- [ ] Tests for admin/vendor/dev mailbox/realtime events; frontend tests; README/PROGRESS/MENTAL_MAP updates; local commit
+### M6 checklist (complete)
+- [x] AdminService + `/api/admin/users`: GET account table with luck summaries (no hashes), PATCH username/email/isActive/approvalStatus (vendor approval only), DELETE non-admin; self-deactivate/self-delete/admin-delete/last-admin protections; uniqueness checks; `user:updated` emitted
+- [x] Vendor orders API `GET /api/vendor/orders` with only own-shop items and recalculated own totals; vendor dashboard orders card with live status updates
+- [x] Realtime catalog/account events via RealtimeBus/Socket.IO: vendor/admin shop & listing create/update/delete/logo/cover emit `shop:updated`/`listing:updated` to catalog room; admin user edits emit `user:updated` to user + admin rooms; Angular `catalogUpdated$`/`userUpdated$` refresh catalog/shop/listing/pending-approval/admin-account UIs live
+- [x] Admin accounts UI `/admin/users` (table + edit/approve/reject/toggle/delete); admin shops existing; dev mailbox UI `/dev-mailbox` with list + HTML/text preview; admin landing `/admin/users`; toolbar admin links; responsive toolbar wrap
+- [x] Demo seed script `npm run seed:demo` (idempotent): admin, approved/pending vendors, customer, 2 shops with generated PNG logos, 6 listings with generated PNG covers/stock; credentials documented in README; smoke-verified twice locally
+- [x] Tests: backend 16 files / 66 tests pass (admin users/approvals/protections, demo seed idempotency/images/accounts, vendor orders, realtime catalog/user events); frontend 7 files / 19 tests pass; lint/typecheck/build pass both
+- [x] Local commit (no push)
+
+### M7 checklist (next)
+- [ ] Run full backend/frontend test, lint, typecheck, build sweep from clean commands
+- [ ] Runtime smoke: start backend + frontend, verify proxy health, seed demo, login flows / API health, confirm no runtime errors; ensure git status only intended files
+- [ ] README final accuracy (accounts, commands, config, features/status), PROGRESS final state/no active bugs, MENTAL_MAP final tree/contracts/events
+- [ ] Optionally update SPEC decisions log with any implementation clarifications; final local commit (no push)
 
 ## Active bugs
 
@@ -139,7 +146,11 @@ _None._
 - Orders API returns `{ order }` (checkout 201, detail) / `{ orders }`; orders include item snapshots + keys and timestamps; delivery delay comes from `ORDER_DELIVERY_DELAY_SECONDS` config (default 60s); OrderScheduler polls every 1s and is started in `server.ts` with startup sweep; realtime payloads: `stock:updated {listingId, stock}` to `catalog` room on checkout, `order:updated {orderId, status, deliversAt, deliveredAt}` to user room + affected vendor rooms on delivery.
 - Mock keys format `XXXX-XXXX-XXXX-XXXX` using alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (ambiguous chars excluded; matches `[A-Z0-9]`); uniqueness enforced by DB + retry loop.
 - Email outbox: registration (welcome/vendor_pending) + checkout confirmation (`order_confirmation` with keys/totals). Dev mailbox API implemented at `/api/dev/mailbox`, admin-only; UI page arrives M6. Vendor orders API/UI and admin users API/UI not implemented yet; catalog real-time events for vendor/admin listing/shop edits not emitted yet.
-- Frontend: cart page shows live 1s countdown and disables checkout while expired; listing detail add-to-cart quantity control; orders list/detail subscribe to `order:updated`; catalog/shop/listing update stock from `stock:updated`; order detail reveals keys when status DELIVERED. Auth landing still `/catalog` for admins/vendors (admin landing polish in M6).
+- Frontend: cart page shows live 1s countdown and disables checkout while expired; listing detail add-to-cart quantity control; orders list/detail subscribe to `order:updated`; catalog/shop/listing update stock from `stock:updated` and reload on `listing:updated`/`shop:updated`; order detail reveals keys when status DELIVERED.
+- M6 admin API: `GET /api/admin/users` returns `{users: AdminUserDTO[]}` with `luck` summary; `PATCH /api/admin/users/:id` returns `{user}`; `DELETE` returns 204. Approvals only allowed on VENDOR accounts (400 `INVALID_APPROVAL_CHANGE` otherwise); self-deactivate 409 `SELF_ACTION_NOT_ALLOWED`; last active admin deactivation 409 `LAST_ADMIN_PROTECTED`; admin delete 409 `ADMIN_DELETE_NOT_ALLOWED`; duplicate username/email 409. Vendor orders `GET /api/vendor/orders` returns `{orders}` filtered to own shop items with recalculated subtotal/tax/margin/total.
+- M6 realtime: `listing:updated {listingId, deleted?}` and `shop:updated {shopId, deleted?}` to `catalog`; `user:updated {userId, deleted?, approvalStatus?, isActive?, role?}` to target user room + `admin` room. Vendor/admin catalog events trigger client silent reloads; pending vendor page reacts to approval live; admin users table refreshes live.
+- Demo seed: `npm run seed:demo` defaults created demo accounts (`pixel_haven` / `quest_market` / `pending_vendor` password `Vendor123!`; `demo_customer` password `Customer123!`) and 2 shops / 6 listings with generated PNG logo/cover files; idempotent by username/email and shop listing title. Local runtime DB has demo data seeded from smoke check (ignored by git).
+- Known limitations (acceptable for local demo): no real SMTP transport (local outbox only; optional SMTP adapter not implemented), mock keys/payment only, no order cancellation flow, vendor dashboard sees new orders on refresh (status updates live via `order:updated`), dev mailbox HTML preview rendered via Angular `[innerHTML]` sanitization, no E2E suite, pricing/email/upload constants are hard-coded per SPEC. Frontend bundle warning threshold initial <500kB (currently ~431kB raw; 109kB transferred).
 
 ## Decision log
 
@@ -155,9 +166,9 @@ _None._
 | 2026-12-15 | M3 implementation: one shop per vendor; admin shop list includes owner summary; vendor ownership violations return 403; multer memory upload + StorageService MIME/size validation; replacement/deletion best-effort cleans old files; catalog hides inactive shops/listings; search server-side substring; frontend uses MoneyPipe for EUR display and ListingCard component; admin shop UI at `/admin/shops`. |
 | 2026-12-15 | M4 implementation: PricingEngine `rollMargin`/`computePrice`/`roll`; luck interpolation and forced negative pity with equal negative-tier weights; PricingService persists user_prices + pruned price_rolls; ensureUserPrices only active listings in active shops; base price changes re-roll; scheduler per connected user every 60s; `price:updated` socket payload `{listingId, price}`; Angular heartbeat 15s visible, RealtimeService, price breakdown/luck/pity/history UI. |
 | 2026-12-15 | M5 implementation: cart 2h lock snapshots from PricingService; checkout transaction via better-sqlite3 with validation inside transaction; resetAfterPurchase called inside checkout transaction (non-transactional helper now); mock key generator; OrderScheduler 1s poll; RealtimeBus decouples services from Socket.IO; dev mailbox API admin-only; Angular cart/orders pages + add-to-cart; stock/order socket streams. |
+| 2026-12-15 | M6 implementation: AdminService user management + protections + luck summaries; vendor orders filtered/recomputed totals; RealtimeBus extended listing/shop/user events with socket forwarding; admin accounts UI + dev mailbox UI + vendor orders card; generated PNG demo assets in seedDemo; admin landing `/admin/users`; responsive toolbar. |
 
 ## Next actions
 
-1. Start M6: admin users repository/service/routes (list/edit/delete/approve/reject with self/last-admin protections) + `user:updated` realtime.
-2. Add vendor orders API/UI, admin users UI, dev mailbox UI; wire catalog `listing:updated`/`shop:updated`/`stock:updated` events from vendor/admin edits; extend demo seed data.
-3. Polish responsive states/navigation; add tests; update README/PROGRESS/MENTAL_MAP; local commit; then M7 final QA/docs.
+1. M7 final QA: run full backend/frontend test/lint/typecheck/build suites; runtime smoke with seeded demo data; verify git cleanliness/ignored runtime files.
+2. Final documentation pass (README/PROGRESS/MENTAL_MAP/SPEC decisions if needed) and final local commit; no push.

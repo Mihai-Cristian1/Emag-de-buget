@@ -66,12 +66,13 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 │           ├── core/auth/*.spec.ts        (auth service + guards tests)
 │           ├── core/catalog/catalog.models.ts  (Platform, Shop, Listing, PricedListing, CatalogListing, PriceBreakdown, PriceRoll, AdminShop, payloads)
 │           ├── core/catalog/catalog.service.ts (getShops/getShop/getListings/getListing/getPriceHistory)
-│           ├── core/realtime/realtime.service.ts (Socket.IO client; priceUpdated$/stockUpdated$/orderUpdated$ Subjects; auth token lifecycle)
+│           ├── core/realtime/realtime.service.ts (Socket.IO client; price/stock/order/catalog/user updated Subjects; auth token lifecycle)
 │           ├── core/engagement/engagement.service.ts (15s visible-tab heartbeat, luck signal)
 │           ├── core/cart/cart.models.ts + cart.service.ts (CartView/CartItem + cart CRUD/refresh API mapping)
 │           ├── core/orders/order.models.ts + orders.service.ts (Order/OrderItem/OrderUpdatedEvent + checkout/list/detail)
-│           ├── core/vendor/vendor.service.ts   (shop/listings CRUD, logo/cover multipart upload)
-│           ├── core/admin/admin.service.ts     (admin shops list/update/delete)
+│           ├── core/vendor/vendor.service.ts   (shop/listings CRUD, logo/cover upload, getOrders)
+│           ├── core/admin/admin.models.ts      (AdminUser, AdminUserUpdate, EmailRecord)
+│           ├── core/admin/admin.service.ts     (admin users/shops/dev-mailbox API mapping)
 │           ├── shared/money.pipe.ts       (MoneyPipe EUR cents formatting)
 │           ├── shared/countdown.ts        (formatRemaining/isPast helpers for locks and delivery timers)
 │           ├── shared/listing-card/       (ListingCard: cover, final personalized price, base/margin, shop link)
@@ -79,14 +80,16 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 │               ├── home/                  (health status card)
 │               ├── auth/login/            (LoginPage reactive form)
 │               ├── auth/register/         (RegisterPage reactive form + customer/vendor role)
-│               ├── auth/pending-approval/ (PendingApprovalPage with status refresh/logout)
-│               ├── catalog/               (CatalogPage filters + live priced/stock listing grid + spec)
-│               ├── shop-detail/           (ShopDetailPage header + live priced/stock listings)
-│               ├── listing-detail/        (ListingDetailPage price/luck/pity/history + add-to-cart + live price/stock)
+│               ├── auth/pending-approval/ (PendingApprovalPage with status refresh/logout + live user:updated)
+│               ├── catalog/               (CatalogPage filters + live priced/stock/catalog-reload listing grid + spec)
+│               ├── shop-detail/           (ShopDetailPage header + live priced/stock/catalog-reload listings)
+│               ├── listing-detail/        (ListingDetailPage price/luck/pity/history + add-to-cart + live price/stock/catalog)
 │               ├── cart/                  (CartPage 2h lock countdown, refresh expired, quantities, totals, mock checkout)
 │               ├── orders/                (OrdersPage history with live countdowns; OrderDetailPage live status + revealed keys)
-│               ├── vendor/                (VendorDashboardPage shop/logo + listing/cover CRUD)
-│               └── admin/admin-shops.ts   (AdminShopsPage table edit/hide/delete shops)
+│               ├── vendor/                (VendorDashboardPage shop/logo + listing/cover CRUD + orders card)
+│               ├── admin/admin-users.ts   (AdminUsersPage account table/edit/approve/reject/toggle/delete + live updates)
+│               ├── admin/admin-shops.ts   (AdminShopsPage table edit/hide/delete shops)
+│               └── dev-mailbox/           (DevMailboxPage outbox list + HTML/plain preview)
 └── backend/                               (Express 5 + TS + SQLite, Vitest, ESLint)
     ├── package.json / tsconfig*.json / vitest.config.mts / eslint.config.mjs
     ├── .env.example                       (env incl. seed admin vars)
@@ -97,6 +100,7 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── db/migrations.ts               (version 1 full schema SQL)
     │   ├── db/migrate.ts                  (runMigrations + schema_migrations)
     │   ├── db/seed.ts                     (seedAdmin, defaults admin/Admin123!, runnable via npm run seed)
+    │   ├── db/seedDemo.ts                 (seedDemoData idempotent admin/vendors/customer/shops/listings + generated PNG assets; npm run seed:demo)
     │   ├── middlewares/auth.ts            (createRequireAuth, requireRole, requireApprovedVendor)
     │   ├── middlewares/errorHandler.ts    (AppError, StorageError mapping, notFoundHandler, errorHandler)
     │   ├── middlewares/validate.ts        (validateBody zod middleware for future routes)
@@ -119,20 +123,21 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── services/pricingService.ts     (ensure/get/roll prices, history, base-price change re-roll, resets)
     │   ├── services/pricingScheduler.ts   (per-user 60s interval refcounted by socket connections)
     │   ├── services/cartService.ts        (cart view/totals, lock snapshots, expiry, refresh, stock/ownership checks)
-    │   ├── services/orderService.ts       (atomic checkout transaction, keys, email, resets, due delivery emitter)
+    │   ├── services/orderService.ts       (atomic checkout transaction, keys, email, resets, due delivery emitter, vendor orders)
     │   ├── services/orderScheduler.ts     (1s poll + startup sweep for due PENDING orders)
-    │   ├── services/shopService.ts        (vendor/admin shop CRUD + logo upload + cleanup + priced shop detail)
-    │   ├── services/listingService.ts     (vendor listing CRUD + cover upload + priced catalog/detail/history/ownership)
+    │   ├── services/adminService.ts       (admin users list/edit/delete, vendor approval, protections, user:updated emit)
+    │   ├── services/shopService.ts        (vendor/admin shop CRUD + logo upload + cleanup + priced shop detail + shop events)
+    │   ├── services/listingService.ts     (vendor listing CRUD + cover upload + priced catalog/detail/history/ownership + listing events)
     │   ├── routes/authRoutes.ts           (/api/auth/register, login, me)
     │   ├── routes/engagementRoutes.ts     (/api/engagement/heartbeat)
     │   ├── routes/catalogRoutes.ts        (/api/shops, /api/shops/:id, /api/listings, /api/listings/:id, /:id/price-history)
-    │   ├── routes/vendorRoutes.ts         (/api/vendor/shop, /shop/logo, /listings, /listings/:id, /cover)
-    │   ├── routes/adminRoutes.ts          (/api/admin/shops GET/PATCH/DELETE)
+    │   ├── routes/vendorRoutes.ts         (/api/vendor/shop, /shop/logo, /listings, /listings/:id, /cover, /orders)
+    │   ├── routes/adminRoutes.ts          (/api/admin/users GET/PATCH/DELETE, /api/admin/shops GET/PATCH/DELETE)
     │   ├── routes/cartRoutes.ts           (/api/cart GET, /items POST, /items/:id PATCH/DELETE, /items/:id/refresh POST)
     │   ├── routes/orderRoutes.ts          (/api/orders/checkout POST, /api/orders GET, /api/orders/:id GET)
     │   ├── routes/devRoutes.ts            (/api/dev/mailbox GET + /:id GET, admin-only, ENABLE_DEV_MAILBOX gate)
     │   ├── realtime/socket.ts             (Socket.IO JWT handshake, rooms, pricing/order schedulers, bus->events)
-    │   ├── realtime/realtimeBus.ts        (typed pub/sub: order updated, stock updated)
+    │   ├── realtime/realtimeBus.ts        (typed pub/sub: order/stock/listing/shop/user updates)
     │   ├── types/domain.ts                (Role, ApprovalStatus, UserDTO, LuckSummary, Shop, Listing, PricedListing, CatalogListing...)
     │   ├── types/pricing.ts               (PriceBreakdown, PriceRollRecord, ListingPrice)
     │   ├── types/cart.ts                  (CartView, CartItemDTO, CartListingSummary, CartTotals)
@@ -144,11 +149,12 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── validation/auth.ts             (registerSchema, loginSchema)
     │   ├── validation/catalog.ts          (shop/listing create/update schemas, catalog query, PLATFORM_VALUES)
     │   ├── validation/cart.ts             (addCartItemSchema, updateCartItemSchema)
+    │   ├── validation/admin.ts            (adminUserUpdateSchema)
     │   ├── validation/parse.ts            (parseInput helper)
     │   ├── context.ts                     (AppContext with services + realtimeBus, createContext, closeContext)
     │   ├── app.ts                         (Express app, CORS, /uploads static, health, auth/engagement/vendor/admin/cart/orders/dev/catalog routes, errors)
     │   └── server.ts                      (http + socket listen, orderScheduler start, graceful shutdown stops schedulers)
-    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, catalog, pricing-engine, pricing-service, pricing-api, realtime, orders)
+    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, seed-demo, catalog, pricing-engine, pricing-service, pricing-api, realtime, orders, admin-users)
 ```
 
 ### Planned additions (M2+)
@@ -317,10 +323,16 @@ class EngagementService {
 }
 
 // Middleware factories: createRequireAuth(authService) -> requireRole(...roles) -> requireApprovedVendor
-// Socket handshake verifies JWT and joins rooms in socket middleware (M4).
+// Socket handshake verifies JWT and joins rooms; token auth reloads fresh user from DB so approvals/deactivation apply immediately.
+
+class AdminService { // M6
+  listUsers(): AdminUserDTO[]; // includes luck summary, no hashes
+  updateUser(actingAdminId, userId, rawInput): AdminUserDTO; // username/email/isActive/approvalStatus(vendor only), self/last-admin guards
+  deleteUser(actingAdminId, userId): void; // non-admin only; emits user:updated deleted
+}
 ```
 
-Seed script `npm run seed` creates initial `ADMIN` idempotently with defaults `admin` / `admin@onestopshop.local` / `Admin123!` (env overrides `SEED_ADMIN_*`); never self-registerable. Vendor pending blocks `/api/vendor/*` with `403 VENDOR_NOT_APPROVED` once vendor routes exist (M3). Frontend token stored in `localStorage` key `oss_auth_token`; `AuthService.initialize()` runs as app initializer to restore `/api/auth/me`.
+Seed script `npm run seed` creates initial `ADMIN` idempotently with defaults `admin` / `admin@onestopshop.local` / `Admin123!` (env overrides `SEED_ADMIN_*`); never self-registerable. `npm run seed:demo` adds idempotent demo users/shops/listings with generated PNG assets. Vendor pending blocks `/api/vendor/*` with `403 VENDOR_NOT_APPROVED`. Frontend token stored in `localStorage` key `oss_auth_token`; `AuthService.initialize()` runs as app initializer to restore `/api/auth/me`. Admin landing URL is `/admin/users`; customers/approved vendors land on `/catalog`; pending/rejected vendors land on `/pending-approval`.
 
 ## 6. Storage contract (M1 skeleton, M3 full)
 
@@ -391,9 +403,13 @@ CANCELLED reserved (not in core flow)
 API responses: cart endpoints return `{ cart: CartView }`; checkout `201 { order }`; list `{ orders }`; detail `{ order }`; dev mailbox `{ emails }` / `{ email }`.
 
 Real-time events (Socket.IO):
-- Implemented M4: JWT handshake (`auth.token`; rejects missing/invalid with `UNAUTHORIZED`); joins `user:{id}`, `catalog`, plus `admin` for admins and `vendor:{shopId}` for approved vendors; `price:updated` `{listingId, price}` emitted to user room on each 60s scheduler tick (configurable `priceRefreshMs` for tests).
-- Implemented M5: `stock:updated {listingId, stock}` to `catalog` room on checkout; `order:updated {orderId, status, deliversAt, deliveredAt}` to user room + affected vendor rooms on delivery (via `RealtimeBus`).
-- Planned M6: `listing:updated`, `shop:updated`, `user:updated` and catalog events for vendor/admin edits; client-side resync/listeners.
+- JWT handshake (`auth.token`; rejects missing/invalid with `UNAUTHORIZED`); joins `user:{id}`, `catalog`, plus `admin` for admins and `vendor:{shopId}` for approved vendors.
+- `price:updated {listingId, price}` to user room on each 60s scheduler tick (configurable `priceRefreshMs` for tests).
+- `stock:updated {listingId, stock}` to `catalog` room on checkout.
+- `order:updated {orderId, status, deliversAt, deliveredAt}` to user room + affected vendor rooms on delivery.
+- `listing:updated {listingId, deleted?}` and `shop:updated {shopId, deleted?}` to `catalog` on vendor/admin shop/listing/cover/logo mutations.
+- `user:updated {userId, deleted?, approvalStatus?, isActive?, role?}` to target user room + `admin` room on admin account changes.
+- Angular `RealtimeService` exposes `priceUpdated$`, `stockUpdated$`, `orderUpdated$`, `catalogUpdated$`, `userUpdated$`; catalog/shop/listing/pending-approval/vendor-orders/admin-accounts screens subscribe and refresh live.
 
 ## 9. Frontend mental map (planned)
 
@@ -402,8 +418,8 @@ Real-time events (Socket.IO):
 - `core/realtime/RealtimeService`: wraps Socket.IO client, attaches JWT in `auth.token`, exposes event streams; components/feature services subscribe and refresh data on events/reconnect.
 - `core/engagement/EngagementService`: heartbeat interval 15s only while authenticated and `document.visibilityState === 'visible'`.
 - Guards: `authGuard`, `guestGuard`, `pendingApprovalGuard`, `roleGuard(...roles)`, `approvedVendorGuard`; lazy-loaded feature routes.
-- Route map (current): `/`, `/login`, `/register`, `/pending-approval`, `/catalog`, `/shops/:id`, `/listings/:id`, `/cart`, `/orders`, `/orders/:id`, `/vendor`, `/admin/shops`. Planned M6: `/admin/users`, `/dev-mailbox`.
-- Services: `CartService` (cart CRUD/refresh), `OrdersService` (checkout/getOrders/getOrder), `RealtimeService` streams `priceUpdated$`, `stockUpdated$`, `orderUpdated$`; `EngagementService` heartbeat; `AuthService` session.
+- Route map (complete): `/`, `/login`, `/register`, `/pending-approval`, `/catalog`, `/shops/:id`, `/listings/:id`, `/cart`, `/orders`, `/orders/:id`, `/vendor`, `/admin/users`, `/admin/shops`, `/dev-mailbox`.
+- Services: `CartService` (cart CRUD/refresh), `OrdersService` (checkout/getOrders/getOrder), `AdminService` (users/shops/dev mailbox), `VendorService` (shop/listings/orders), `RealtimeService` streams `priceUpdated$`, `stockUpdated$`, `orderUpdated$`, `catalogUpdated$`, `userUpdated$`; `EngagementService` heartbeat; `AuthService` session.
 - Pages: listing detail adds to cart and reveals keys in order detail once delivered; cart counts down locks locally every second and disables checkout when any lock expired; orders list/detail subscribe to `orderUpdated$`.
 
 Component boundary pattern: page/smart component loads data via feature service, subscribes to realtime, passes data to presentational Material components; never computes prices locally.

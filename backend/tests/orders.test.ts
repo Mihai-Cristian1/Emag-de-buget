@@ -12,6 +12,7 @@ interface TestListing {
   stock: number;
   shopId: number;
   shopName: string;
+  vendorToken: string;
 }
 
 describe('Cart, checkout, orders, email, and delivery', () => {
@@ -79,6 +80,7 @@ describe('Cart, checkout, orders, email, and delivery', () => {
       stock: listing.body.listing.stock as number,
       shopId: shop.body.shop.id as number,
       shopName: shop.body.shop.name as string,
+      vendorToken: vendor.token,
     };
   }
 
@@ -475,6 +477,59 @@ describe('Cart, checkout, orders, email, and delivery', () => {
       .prepare('SELECT COUNT(*) AS count FROM orders')
       .get() as { count: number };
     expect(ordersCountAfter.count).toBe(0);
+  });
+
+  it('serves vendors only orders containing their own shop items with own totals', async () => {
+    const customer = await register('vendor_order_buyer', 'vob@example.com', 'CUSTOMER');
+    const listingA = await createVendorShopWithListing('vo_a', {
+      title: 'Vendor Order A',
+      basePriceCents: 3000,
+      stock: 5,
+    });
+    const listingB = await createVendorShopWithListing('vo_b', {
+      title: 'Vendor Order B',
+      basePriceCents: 2000,
+      stock: 5,
+    });
+
+    const cartA = await addToCart(customer.token, listingA.id, 2);
+    const cartAB = await addToCart(customer.token, listingB.id, 1);
+    expect(cartA.status).toBe(201);
+    expect(cartAB.status).toBe(201);
+
+    const checkout = await request(app)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customer.token}`);
+    expect(checkout.status).toBe(201);
+    const orderId = checkout.body.order.id as number;
+
+    const vendorAOrders = await request(app)
+      .get('/api/vendor/orders')
+      .set('Authorization', `Bearer ${listingA.vendorToken}`);
+    expect(vendorAOrders.status).toBe(200);
+    expect(vendorAOrders.body.orders).toHaveLength(1);
+    expect(vendorAOrders.body.orders[0].id).toBe(orderId);
+    expect(vendorAOrders.body.orders[0].items).toHaveLength(1);
+    expect(vendorAOrders.body.orders[0].items[0]).toMatchObject({
+      shopId: listingA.shopId,
+      titleSnapshot: 'Vendor Order A',
+      quantity: 2,
+    });
+    const itemA = vendorAOrders.body.orders[0].items[0];
+    expect(vendorAOrders.body.orders[0].totalCents).toBe(itemA.finalPriceCents * 2);
+
+    const vendorBOrders = await request(app)
+      .get('/api/vendor/orders')
+      .set('Authorization', `Bearer ${listingB.vendorToken}`);
+    expect(vendorBOrders.status).toBe(200);
+    expect(vendorBOrders.body.orders).toHaveLength(1);
+    expect(vendorBOrders.body.orders[0].items).toHaveLength(1);
+    expect(vendorBOrders.body.orders[0].items[0].shopId).toBe(listingB.shopId);
+
+    const customerVendorOrders = await request(app)
+      .get('/api/vendor/orders')
+      .set('Authorization', `Bearer ${customer.token}`);
+    expect(customerVendorOrders.status).toBe(403);
   });
 
   it('serves admin-only dev mailbox endpoints', async () => {

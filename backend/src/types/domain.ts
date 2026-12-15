@@ -52,6 +52,10 @@ export interface AdminShopDTO extends ShopDTO {
   owner: ShopOwnerSummary;
 }
 
+export interface AdminUserDTO extends UserDTO {
+  luck: LuckSummary;
+}
+
 export interface ListingDTO {
   id: number;
   shopId: number;

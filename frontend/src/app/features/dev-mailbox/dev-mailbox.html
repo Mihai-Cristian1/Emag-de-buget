@@ -1,0 +1,65 @@
+<section class="mailbox-page">
+  <header class="page-header">
+    <div>
+      <h1>Dev mailbox</h1>
+      <p>Local outbox preview of all emails sent by the application.</p>
+    </div>
+    <button mat-stroked-button type="button" (click)="reload()">Refresh</button>
+  </header>
+
+  @if (loading()) {
+    <div class="state-panel" aria-live="polite">
+      <mat-spinner diameter="36" aria-label="Loading mailbox"></mat-spinner>
+      <span>Loading mailbox…</span>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="state-panel">
+      <p class="form-error" role="alert">{{ message }}</p>
+      <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else if (emails().length === 0) {
+    <div class="state-panel"><p>The outbox is empty.</p></div>
+  } @else {
+    <div class="mailbox-layout">
+      <div class="message-list">
+        @for (email of emails(); track email.id) {
+          <button
+            type="button"
+            class="message-item"
+            [class.active]="selected()?.id === email.id"
+            (click)="selectEmail(email)"
+          >
+            <span class="message-subject">{{ email.subject }}</span>
+            <span class="message-meta">To {{ email.toEmail }}</span>
+            <span class="message-meta">
+              {{ email.template }} · {{ email.createdAt | date: 'short' }}
+            </span>
+          </button>
+        }
+      </div>
+
+      <mat-card appearance="outlined" class="preview-card">
+        <mat-card-content>
+          @if (detailLoading()) {
+            <div class="state-panel">
+              <mat-spinner diameter="28" aria-label="Loading email"></mat-spinner>
+            </div>
+          } @else if (detailError(); as message) {
+            <p class="form-error" role="alert">{{ message }}</p>
+          } @else if (selected(); as email) {
+            <h2>{{ email.subject }}</h2>
+            <p class="preview-meta">
+              To: {{ email.toEmail }} · Template: {{ email.template }} · Status: {{ email.status }}
+            </p>
+            <p class="preview-meta">Sent: {{ email.createdAt | date: 'medium' }}</p>
+            <div class="email-html" [innerHTML]="email.bodyHtml"></div>
+            <h3>Plain text</h3>
+            <pre class="email-text">{{ email.bodyText }}</pre>
+          } @else {
+            <p class="hint">Select a message to preview it.</p>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
+  }
+</section>

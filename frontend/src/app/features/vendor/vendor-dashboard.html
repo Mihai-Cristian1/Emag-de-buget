@@ -211,4 +211,53 @@
       }
     </mat-card-content>
   </mat-card>
+
+  <mat-card appearance="outlined" class="section-card">
+    <mat-card-header>
+      <mat-card-title>Orders</mat-card-title>
+      <mat-card-subtitle>Orders containing items from your shop.</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="listings-header">
+        <h2>Your orders ({{ vendorOrders().length }})</h2>
+        <button mat-stroked-button type="button" (click)="reloadOrders()">Refresh</button>
+      </div>
+
+      @if (ordersLoading()) {
+        <div class="inline-state"><mat-spinner diameter="28"></mat-spinner><span>Loading orders…</span></div>
+      } @else if (ordersError(); as message) {
+        <div class="inline-state">
+          <p class="form-error" role="alert">{{ message }}</p>
+          <button mat-stroked-button type="button" (click)="reloadOrders()">Retry</button>
+        </div>
+      } @else if (vendorOrders().length === 0) {
+        <p class="hint">No orders include your listings yet.</p>
+      } @else {
+        <div class="vendor-listings">
+          @for (order of vendorOrders(); track order.id) {
+            <article class="vendor-listing">
+              <div class="listing-info">
+                <div class="listing-title-row">
+                  <strong>Order #{{ order.id }}</strong>
+                  <span class="badge" [class.badge-muted]="order.status !== 'DELIVERED'">
+                    {{ order.status }}
+                  </span>
+                </div>
+                <p class="listing-meta">
+                  Placed {{ order.paidAt | date: 'medium' }} · Your items total
+                  {{ order.totalCents | money }}
+                </p>
+                @for (item of order.items; track item.id) {
+                  <p class="listing-meta">
+                    {{ item.quantity }} × {{ item.titleSnapshot }} —
+                    {{ item.finalPriceCents | money }} each
+                  </p>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
 </section>

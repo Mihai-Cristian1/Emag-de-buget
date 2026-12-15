@@ -31,7 +31,14 @@ export class ShopDetailPage implements OnInit {
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
 
+  private shopId: number | null = null;
+
   ngOnInit(): void {
+    const rawId = this.route.snapshot.paramMap.get('id');
+    const shopId = rawId ? Number(rawId) : NaN;
+    if (Number.isInteger(shopId) && shopId > 0) {
+      this.shopId = shopId;
+    }
     this.loadShop();
     this.realtime.priceUpdated$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -51,30 +58,53 @@ export class ShopDetailPage implements OnInit {
           ),
         );
       });
+    this.realtime.catalogUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event.kind === 'listing' && event.deleted) {
+          this.listings.update((current) => current.filter((listing) => listing.id !== event.id));
+          return;
+        }
+        if (event.kind === 'shop' && event.id === this.shopId && event.deleted) {
+          this.shop.set(null);
+          this.listings.set([]);
+          this.errorMessage.set('This shop is no longer available.');
+          return;
+        }
+        if (
+          (event.kind === 'shop' && event.id === this.shopId) ||
+          event.kind === 'listing'
+        ) {
+          this.loadShop(true);
+        }
+      });
   }
 
   protected reload(): void {
     this.loadShop();
   }
 
-  private loadShop(): void {
-    const rawId = this.route.snapshot.paramMap.get('id');
-    const shopId = rawId ? Number(rawId) : NaN;
-    if (!Number.isInteger(shopId) || shopId <= 0) {
+  private loadShop(silent = false): void {
+    if (this.shopId === null) {
       this.loading.set(false);
       this.errorMessage.set('Invalid shop id.');
       return;
     }
 
-    this.loading.set(true);
-    this.errorMessage.set(null);
-    this.catalogService.getShop(shopId).subscribe({
+    if (!silent) {
+      this.loading.set(true);
+      this.errorMessage.set(null);
+    }
+    this.catalogService.getShop(this.shopId).subscribe({
       next: (response) => {
         this.shop.set(response.shop);
         this.listings.set(this.attachShop(response.shop, response.listings));
         this.loading.set(false);
       },
       error: (error: unknown) => {
+        if (silent) {
+          return;
+        }
         this.loading.set(false);
         this.errorMessage.set(getApiErrorMessage(error, 'Unable to load shop.'));
       },

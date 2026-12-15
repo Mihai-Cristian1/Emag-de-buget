@@ -69,5 +69,10 @@ export function createVendorRouter(context: AppContext): Router {
     res.json({ listing });
   });
 
+  router.get('/orders', (req, res) => {
+    const user = requireUser(req);
+    res.json({ orders: context.orderService.listVendorOrders(user.id) });
+  });
+
   return router;
 }

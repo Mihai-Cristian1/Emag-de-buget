@@ -1,0 +1,164 @@
+<section class="admin-page">
+  <header class="page-header">
+    <h1>Manage accounts</h1>
+    <p>Review accounts, approve or reject vendors, and edit or remove users.</p>
+  </header>
+
+  @if (actionError(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      @if (loading()) {
+        <div class="state-panel">
+          <mat-spinner diameter="32"></mat-spinner>
+          <span>Loading accounts…</span>
+        </div>
+      } @else if (errorMessage(); as message) {
+        <div class="state-panel">
+          <p class="form-error" role="alert">{{ message }}</p>
+          <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+        </div>
+      } @else if (users().length === 0) {
+        <p class="hint">No accounts found.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Luck</th>
+                <th>Last access</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (user of users(); track user.id) {
+                <tr>
+                  <td>
+                    <strong>{{ user.username }}</strong>
+                    <br />
+                    <span class="muted">{{ user.email }}</span>
+                  </td>
+                  <td>{{ user.role }}</td>
+                  <td>
+                    <div class="badge-column">
+                      <span class="badge" [class.badge-muted]="!user.isActive">
+                        {{ user.isActive ? 'Active' : 'Inactive' }}
+                      </span>
+                      @if (user.role === 'VENDOR') {
+                        <span class="badge" [class.badge-muted]="user.approvalStatus !== 'APPROVED'">
+                          {{ user.approvalStatus }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+                  <td>{{ (user.luck.luckFactor * 100).toFixed(0) }}%</td>
+                  <td>{{ user.luck.lastAccessAt | date: 'short' }}</td>
+                  <td>
+                    <div class="row-actions">
+                      @if (user.role === 'VENDOR' && user.approvalStatus !== 'APPROVED') {
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="approveVendor(user, 'APPROVED')"
+                          [disabled]="updatingUserId() !== null"
+                        >
+                          Approve
+                        </button>
+                      }
+                      @if (user.role === 'VENDOR' && user.approvalStatus !== 'REJECTED') {
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="approveVendor(user, 'REJECTED')"
+                          [disabled]="updatingUserId() !== null"
+                        >
+                          Reject
+                        </button>
+                      }
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="startEdit(user)"
+                        [disabled]="updatingUserId() !== null"
+                      >
+                        Edit
+                      </button>
+                      @if (user.role !== 'ADMIN') {
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="toggleActive(user)"
+                          [disabled]="updatingUserId() !== null"
+                        >
+                          {{ user.isActive ? 'Deactivate' : 'Activate' }}
+                        </button>
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="deleteUser(user)"
+                          [disabled]="updatingUserId() !== null"
+                        >
+                          Delete
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  @if (editingUserId() !== null) {
+    <mat-card appearance="outlined" class="edit-card">
+      <mat-card-header>
+        <mat-card-title>Edit account</mat-card-title>
+        <mat-card-subtitle>Vendor approval can only be changed for vendor accounts.</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <form [formGroup]="editForm" (ngSubmit)="saveEdit()" class="edit-form" novalidate>
+          <mat-form-field appearance="outline">
+            <mat-label>Username</mat-label>
+            <input matInput formControlName="username" />
+            @if (editForm.controls.username.touched && editForm.controls.username.invalid) {
+              <mat-error>Username must be 3–30 characters.</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Email</mat-label>
+            <input matInput type="email" formControlName="email" />
+            @if (editForm.controls.email.touched && editForm.controls.email.invalid) {
+              <mat-error>Enter a valid email address.</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Vendor approval</mat-label>
+            <mat-select
+              formControlName="approvalStatus"
+              [disabled]="editingRole() !== 'VENDOR'"
+            >
+              @for (status of approvalOptions; track status) {
+                <mat-option [value]="status">{{ status }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-checkbox formControlName="isActive">Account active</mat-checkbox>
+          <div class="row-actions">
+            <button mat-flat-button type="submit" [disabled]="saving()">
+              {{ saving() ? 'Saving…' : 'Save changes' }}
+            </button>
+            <button mat-stroked-button type="button" (click)="cancelEdit()">Cancel</button>
+          </div>
+        </form>
+      </mat-card-content>
+    </mat-card>
+  }
+</section>

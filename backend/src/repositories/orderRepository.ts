@@ -262,6 +262,49 @@ export class OrderRepository {
     return result.changes > 0;
   }
 
+  listByShopId(shopId: number): OrderDTO[] {
+    const orderIds = this.db
+      .prepare(
+        `SELECT DISTINCT o.id
+         FROM orders o
+         JOIN order_items oi ON oi.order_id = o.id
+         WHERE oi.shop_id = ?
+         ORDER BY o.id DESC`,
+      )
+      .all(shopId) as Array<{ id: number }>;
+
+    const orders: OrderDTO[] = [];
+    for (const row of orderIds) {
+      const order = this.findById(row.id);
+      if (!order) {
+        continue;
+      }
+      const items = order.items.filter((item) => item.shopId === shopId);
+      if (items.length === 0) {
+        continue;
+      }
+      let subtotalCents = 0;
+      let taxCents = 0;
+      let marginCents = 0;
+      let totalCents = 0;
+      for (const item of items) {
+        subtotalCents += item.basePriceCents * item.quantity;
+        taxCents += item.taxCents * item.quantity;
+        marginCents += item.marginCents * item.quantity;
+        totalCents += item.finalPriceCents * item.quantity;
+      }
+      orders.push({
+        ...order,
+        items,
+        subtotalCents,
+        taxCents,
+        marginCents,
+        totalCents,
+      });
+    }
+    return orders;
+  }
+
   getShopIdsForOrder(orderId: number): number[] {
     const rows = this.db
       .prepare(

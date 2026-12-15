@@ -1,6 +1,7 @@
 import type { Db } from '../db/connection';
 import { AppError } from '../middlewares/errorHandler';
 import { ListingRepository, type CatalogListingFilters } from '../repositories/listingRepository';
+import type { RealtimeBus } from '../realtime/realtimeBus';
 import { ShopRepository } from '../repositories/shopRepository';
 import type { StorageService } from '../storage/StorageService';
 import type {
@@ -23,6 +24,7 @@ export interface ListingServiceOptions {
   db: Db;
   storage: StorageService;
   pricingService: PricingService;
+  realtimeBus?: RealtimeBus;
   now?: () => Date;
 }
 
@@ -31,6 +33,7 @@ export class ListingService {
   private readonly shops: ShopRepository;
   private readonly storage: StorageService;
   private readonly pricingService: PricingService;
+  private readonly realtimeBus: RealtimeBus | undefined;
   private readonly now: () => Date;
 
   constructor(options: ListingServiceOptions) {
@@ -38,6 +41,7 @@ export class ListingService {
     this.shops = new ShopRepository(options.db);
     this.storage = options.storage;
     this.pricingService = options.pricingService;
+    this.realtimeBus = options.realtimeBus;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -113,7 +117,7 @@ export class ListingService {
       throw new AppError(409, 'SHOP_REQUIRED', 'Create your shop before adding listings.');
     }
     const nowIso = this.now().toISOString();
-    return this.listings.create({
+    const listing = this.listings.create({
       shopId: shop.id,
       title: input.title,
       platform: input.platform,
@@ -124,6 +128,8 @@ export class ListingService {
       createdAt: nowIso,
       updatedAt: nowIso,
     });
+    this.realtimeBus?.emitListingUpdated({ listingId: listing.id });
+    return listing;
   }
 
   updateVendorListing(vendorId: number, listingId: number, rawInput: unknown): ListingDTO {
@@ -150,12 +156,14 @@ export class ListingService {
     if (!updated) {
       throw new AppError(404, 'LISTING_NOT_FOUND', 'Listing not found.');
     }
+    this.realtimeBus?.emitListingUpdated({ listingId: updated.id });
     return updated;
   }
 
   async deleteVendorListing(vendorId: number, listingId: number): Promise<void> {
     const listing = this.requireOwnedListing(vendorId, listingId);
     this.listings.delete(listing.id);
+    this.realtimeBus?.emitListingUpdated({ listingId: listing.id, deleted: true });
     if (listing.coverImageUrl) {
       await this.safeDelete(listing.coverImageUrl);
     }
@@ -195,6 +203,7 @@ export class ListingService {
     if (listing.coverImageUrl) {
       await this.safeDelete(listing.coverImageUrl);
     }
+    this.realtimeBus?.emitListingUpdated({ listingId: updated.id });
     return updated;
   }
 

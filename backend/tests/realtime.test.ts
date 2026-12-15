@@ -3,6 +3,7 @@ import request from 'supertest';
 import { io as createClient, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import { seedAdmin } from '../src/db/seed';
 import { createRealtimeServer, type RealtimeServer } from '../src/realtime/socket';
 import { createTestContext, type TestContext } from './helpers';
 
@@ -85,6 +86,9 @@ describe('Socket.IO realtime pricing', () => {
   async function createListingAndCustomer(): Promise<{
     token: string;
     listingId: number;
+    shopId: number;
+    vendorToken: string;
+    vendorUserId: number;
   }> {
     const register = async (
       username: string,
@@ -110,10 +114,11 @@ describe('Socket.IO realtime pricing', () => {
       .prepare(`UPDATE users SET approval_status = 'APPROVED' WHERE id = ?`)
       .run(vendor.userId);
 
-    await request(app)
+    const shop = await request(app)
       .post('/api/vendor/shop')
       .set('Authorization', `Bearer ${vendor.token}`)
       .send({ name: 'Socket Shop' });
+    expect(shop.status).toBe(201);
     const listing = await request(app)
       .post('/api/vendor/listings')
       .set('Authorization', `Bearer ${vendor.token}`)
@@ -129,6 +134,9 @@ describe('Socket.IO realtime pricing', () => {
     return {
       token: customer.token,
       listingId: listing.body.listing.id as number,
+      shopId: shop.body.shop.id as number,
+      vendorToken: vendor.token,
+      vendorUserId: vendor.userId,
     };
   }
 
@@ -230,6 +238,55 @@ describe('Socket.IO realtime pricing', () => {
       status: 'DELIVERED',
       deliversAt: order.deliversAt,
       deliveredAt: future.toISOString(),
+    });
+  });
+
+  it('broadcasts catalog and user updates from vendor and admin edits', async () => {
+    const setup = await createListingAndCustomer();
+    const customerSocket = await connectSocket(setup.token);
+
+    seedAdmin(testContext.context.db, {
+      username: 'realtime_admin',
+      email: 'realtime_admin@example.com',
+      password: 'AdminPass123!',
+      bcryptRounds: 4,
+    });
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'realtime_admin', password: 'AdminPass123!' });
+    const adminSocket = await connectSocket(adminLogin.body.token as string);
+
+    const listingPromise = waitForEvent<{ listingId: number }>(
+      customerSocket,
+      'listing:updated',
+    );
+    const updatedListing = await request(app)
+      .patch(`/api/vendor/listings/${setup.listingId}`)
+      .set('Authorization', `Bearer ${setup.vendorToken}`)
+      .send({ stock: 7 });
+    expect(updatedListing.status).toBe(200);
+    await expect(listingPromise).resolves.toEqual({ listingId: setup.listingId });
+
+    const shopPromise = waitForEvent<{ shopId: number }>(customerSocket, 'shop:updated');
+    const updatedShop = await request(app)
+      .patch('/api/vendor/shop')
+      .set('Authorization', `Bearer ${setup.vendorToken}`)
+      .send({ description: 'Updated socket shop' });
+    expect(updatedShop.status).toBe(200);
+    await expect(shopPromise).resolves.toEqual({ shopId: setup.shopId });
+
+    const userPromise = waitForEvent<{ userId: number; approvalStatus: string }>(
+      adminSocket,
+      'user:updated',
+    );
+    const updatedUser = await request(app)
+      .patch(`/api/admin/users/${setup.vendorUserId}`)
+      .set('Authorization', `Bearer ${adminLogin.body.token}`)
+      .send({ approvalStatus: 'PENDING' });
+    expect(updatedUser.status).toBe(200);
+    await expect(userPromise).resolves.toMatchObject({
+      userId: setup.vendorUserId,
+      approvalStatus: 'PENDING',
     });
   });
 });

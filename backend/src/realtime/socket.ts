@@ -74,6 +74,32 @@ export function createRealtimeServer(
     });
   });
 
+  context.realtimeBus.onListingUpdated((payload) => {
+    io.to('catalog').emit('listing:updated', {
+      listingId: payload.listingId,
+      ...(payload.deleted ? { deleted: true } : {}),
+    });
+  });
+
+  context.realtimeBus.onShopUpdated((payload) => {
+    io.to('catalog').emit('shop:updated', {
+      shopId: payload.shopId,
+      ...(payload.deleted ? { deleted: true } : {}),
+    });
+  });
+
+  context.realtimeBus.onUserUpdated((payload) => {
+    const event = {
+      userId: payload.userId,
+      ...(payload.deleted ? { deleted: true } : {}),
+      ...(payload.approvalStatus ? { approvalStatus: payload.approvalStatus } : {}),
+      ...(payload.isActive !== undefined ? { isActive: payload.isActive } : {}),
+      ...(payload.role ? { role: payload.role } : {}),
+    };
+    io.to(`user:${payload.userId}`).emit('user:updated', event);
+    io.to('admin').emit('user:updated', event);
+  });
+
   io.use((socket, next) => {
     const auth = socket.handshake.auth as { token?: unknown } | undefined;
     const token = typeof auth?.token === 'string' ? auth.token : undefined;

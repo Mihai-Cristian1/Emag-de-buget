@@ -7,6 +7,9 @@ export function landingUrlFor(user: User): string {
   if (user.role === 'VENDOR' && user.approvalStatus !== 'APPROVED') {
     return '/pending-approval';
   }
+  if (user.role === 'ADMIN') {
+    return '/admin/users';
+  }
   return '/catalog';
 }
 

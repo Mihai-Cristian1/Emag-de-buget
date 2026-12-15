@@ -66,15 +66,23 @@ Start the backend in one terminal:
 cd backend
 cp .env.example .env   # optional; defaults work without a .env file
 npm run seed           # creates the default local admin account (idempotent)
+npm run seed:demo      # optional: adds demo vendors, customer, shops, listings, and cover images
 npm run dev            # http://127.0.0.1:3000
 ```
 
-After seeding, you can log in locally with the default admin account:
+### Local demo accounts
 
-- **Email or username:** `admin` (email `admin@onestopshop.local`)
-- **Password:** `Admin123!`
+After `npm run seed` (admin) or `npm run seed:demo` (everything below), the following local accounts are available. All passwords are local demo values only.
 
-Override the seeded admin via `SEED_ADMIN_USERNAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` before running `npm run seed`. Customers can self-register; vendor registrations wait for admin approval. Approved vendors can open the **Vendor** page from the toolbar to create their shop and listings; administrators can manage shops at **Admin shops**. Uploaded logos/covers are limited to JPEG/PNG/WebP up to 2 MB and stored locally under `backend/uploads/`.
+| Username | Email | Password | Role / status |
+|---|---|---|---|
+| `admin` | `admin@onestopshop.local` | `Admin123!` | Admin (approved) |
+| `demo_customer` | `customer@onestopshop.local` | `Customer123!` | Customer (approved) |
+| `pixel_haven` | `pixel@onestopshop.local` | `Vendor123!` | Vendor (approved, Pixel Haven shop) |
+| `quest_market` | `quest@onestopshop.local` | `Vendor123!` | Vendor (approved, Quest Market shop) |
+| `pending_vendor` | `pending@onestopshop.local` | `Vendor123!` | Vendor (pending approval) |
+
+`npm run seed:demo` is idempotent and creates two demo shops with six listings and generated local cover/logo images. Override the seeded admin via `SEED_ADMIN_USERNAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` before running `npm run seed`. Customers can self-register; vendor registrations wait for admin approval. Approved vendors can open the **Vendor** page from the toolbar to create their shop, listings, and view their orders; administrators can manage accounts at **Accounts**, shops at **Shops**, and inspect sent emails at **Mailbox**. Uploaded logos/covers are limited to JPEG/PNG/WebP up to 2 MB and stored locally under `backend/uploads/`.
 
 Start the frontend in another terminal:
 
@@ -95,6 +103,8 @@ Backend (`backend/`):
 npm run dev        # development server with reload (tsx watch)
 npm run build      # compile TypeScript to dist/
 npm start          # run compiled server
+npm run seed       # create default admin (idempotent)
+npm run seed:demo  # create admin + demo users/shops/listings/images (idempotent)
 npm test           # unit tests (Vitest)
 npm run typecheck  # TypeScript strict typecheck
 npm run lint       # ESLint
@@ -132,8 +142,6 @@ All variables are optional for local development and documented in `backend/.env
 
 ## Current status
 
-Milestone M5 (cart, price locks, checkout, orders, real-time updates, email) is complete: customers can add items from multiple shops to a cart with 2-hour locked prices, adjust quantities, remove items, refresh expired locks, check out with mock payment, receive generated mock keys and a confirmation email, and track pending orders that become delivered live over Socket.IO. Stock updates are pushed in real time and orders show a countdown and delivered keys.
+Milestone M6 (admin operations, vendor orders, polish) is complete. The full demo flow works offline: customers browse personalized live-priced listings, add items from multiple shops to a cart with 2-hour price locks, check out with mock payment, receive mock keys and a confirmation email, and track pending orders that become delivered live over Socket.IO. Admins manage accounts (approve/reject vendors, edit/deactivate/delete users with self/admin protections), manage shops, and view sent emails in the dev mailbox. Vendors manage shops/listings/covers and see orders containing their shop items. All changes broadcast real-time catalog/account/stock/order events. Demo seed data and accounts are listed above.
 
-Next milestones add admin user/account management, vendor order views, the admin dev mailbox UI, real-time catalog events for vendor/admin edits, demo seed data, and final polish.
-
-Backend tests cover health, migrations, storage, mail, auth/roles, heartbeat/luck resets, admin seeding, shop/listing/catalog/admin/media flows, pricing engine/service/API, Socket.IO realtime price/stock/order events, cart locks, transactional checkout/rollback, email confirmation, order delivery, and dev mailbox APIs. Frontend tests cover the shell, health card, auth service, route guards, catalog pricing, countdown helpers, and cart service.
+A final QA and documentation pass remains (M7). Backend tests cover health, migrations, storage, mail, auth/roles, heartbeat/luck resets, seeding/demo seed, shop/listing/catalog/admin/media flows, pricing engine/service/API, cart locks, transactional checkout/rollback, email confirmation, order delivery/scheduler, admin account management, dev mailbox APIs, and Socket.IO realtime price/stock/order/catalog/account events. Frontend tests cover the shell, health card, auth service, route guards, catalog pricing, countdown helpers, and cart service.

@@ -6,6 +6,7 @@ import { AppError } from '../middlewares/errorHandler';
 import type { RealtimeBus } from '../realtime/realtimeBus';
 import { CartRepository } from '../repositories/cartRepository';
 import { OrderRepository } from '../repositories/orderRepository';
+import { ShopRepository } from '../repositories/shopRepository';
 import { UserRepository } from '../repositories/userRepository';
 import type { OrderDTO } from '../types/order';
 import { generateMockKey } from '../utils/keys';
@@ -25,6 +26,7 @@ export class OrderService {
   private readonly db: Db;
   private readonly carts: CartRepository;
   private readonly orders: OrderRepository;
+  private readonly shops: ShopRepository;
   private readonly users: UserRepository;
   private readonly engagement: EngagementService;
   private readonly mail: MailService;
@@ -37,6 +39,7 @@ export class OrderService {
     this.db = options.db;
     this.carts = new CartRepository(options.db);
     this.orders = new OrderRepository(options.db);
+    this.shops = new ShopRepository(options.db);
     this.users = new UserRepository(options.db);
     this.engagement = options.engagementService;
     this.mail = options.mailService;
@@ -203,6 +206,14 @@ export class OrderService {
       throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found.');
     }
     return order;
+  }
+
+  listVendorOrders(vendorId: number): OrderDTO[] {
+    const shop = this.shops.findByOwnerId(vendorId);
+    if (!shop) {
+      return [];
+    }
+    return this.orders.listByShopId(shop.id);
   }
 
   deliverDueOrders(at: Date = this.now()): OrderDTO[] {

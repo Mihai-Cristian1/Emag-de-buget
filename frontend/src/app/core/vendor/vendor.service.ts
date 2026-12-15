@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Listing, ListingPayload, Shop, ShopPayload } from '../catalog/catalog.models';
+import { Order } from '../orders/order.models';
 
 @Injectable({ providedIn: 'root' })
 export class VendorService {
@@ -57,6 +58,12 @@ export class VendorService {
     return this.http
       .post<{ listing: Listing }>(`/api/vendor/listings/${listingId}/cover`, this.toFormData(file))
       .pipe(map((response) => response.listing));
+  }
+
+  getOrders(): Observable<Order[]> {
+    return this.http
+      .get<{ orders: Order[] }>('/api/vendor/orders')
+      .pipe(map((response) => response.orders));
   }
 
   private toFormData(file: File): FormData {

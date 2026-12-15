@@ -88,6 +88,21 @@ export class ListingDetailPage implements OnInit {
             : current,
         );
       });
+    this.realtime.catalogUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event.kind === 'listing' && event.id !== this.listingId) {
+          return;
+        }
+        if (event.kind === 'listing' && event.deleted) {
+          this.listing.set(null);
+          this.recentRolls.set([]);
+          this.errorMessage.set('This listing is no longer available.');
+          this.loading.set(false);
+          return;
+        }
+        this.loadListing(true);
+      });
   }
 
   protected reload(): void {
@@ -148,10 +163,15 @@ export class ListingDetailPage implements OnInit {
         this.loading.set(false);
       },
       error: (error: unknown) => {
-        if (!silent) {
+        if (silent) {
+          this.listing.set(null);
+          this.recentRolls.set([]);
           this.loading.set(false);
           this.errorMessage.set(getApiErrorMessage(error, 'Unable to load listing.'));
+          return;
         }
+        this.loading.set(false);
+        this.errorMessage.set(getApiErrorMessage(error, 'Unable to load listing.'));
       },
     });
   }

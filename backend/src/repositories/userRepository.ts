@@ -122,4 +122,65 @@ export class UserRepository {
     }
     return user;
   }
+
+  listAll(): UserDTO[] {
+    const rows = this.db.prepare('SELECT * FROM users ORDER BY id ASC').all() as UserRow[];
+    return rows.map((row) => toUserDTO(mapRowToRecord(row)));
+  }
+
+  update(
+    id: number,
+    changes: {
+      username?: string;
+      email?: string;
+      isActive?: boolean;
+      approvalStatus?: ApprovalStatus;
+    },
+    updatedAt: string,
+  ): UserDTO | null {
+    const assignments: string[] = [];
+    const values: Array<string | number> = [];
+
+    if (changes.username !== undefined) {
+      assignments.push('username = ?');
+      values.push(changes.username);
+    }
+    if (changes.email !== undefined) {
+      assignments.push('email = ?');
+      values.push(changes.email);
+    }
+    if (changes.isActive !== undefined) {
+      assignments.push('is_active = ?');
+      values.push(changes.isActive ? 1 : 0);
+    }
+    if (changes.approvalStatus !== undefined) {
+      assignments.push('approval_status = ?');
+      values.push(changes.approvalStatus);
+    }
+
+    if (assignments.length === 0) {
+      return this.findById(id);
+    }
+
+    assignments.push('updated_at = ?');
+    values.push(updatedAt);
+    values.push(id);
+
+    this.db
+      .prepare(`UPDATE users SET ${assignments.join(', ')} WHERE id = ?`)
+      .run(...values);
+    return this.findById(id);
+  }
+
+  delete(id: number): boolean {
+    const result = this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    return result.changes > 0;
+  }
+
+  countActiveAdmins(): number {
+    const row = this.db
+      .prepare(`SELECT COUNT(*) AS count FROM users WHERE role = 'ADMIN' AND is_active = 1`)
+      .get() as { count: number };
+    return row.count;
+  }
 }

@@ -1,4 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -17,12 +19,15 @@ import {
   Shop,
   ShopPayload,
 } from '../../core/catalog/catalog.models';
+import { Order } from '../../core/orders/order.models';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 import { VendorService } from '../../core/vendor/vendor.service';
 import { MoneyPipe } from '../../shared/money.pipe';
 
 @Component({
   selector: 'app-vendor-dashboard',
   imports: [
+    DatePipe,
     ReactiveFormsModule,
     MatButtonModule,
     MatCardModule,
@@ -38,6 +43,8 @@ import { MoneyPipe } from '../../shared/money.pipe';
 })
 export class VendorDashboardPage implements OnInit {
   private readonly vendorService = inject(VendorService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly platforms = PLATFORMS;
@@ -63,6 +70,9 @@ export class VendorDashboardPage implements OnInit {
   protected readonly listingFormError = signal<string | null>(null);
   protected readonly coverUploadingId = signal<number | null>(null);
   protected readonly coverError = signal<string | null>(null);
+  protected readonly vendorOrders = signal<Order[]>([]);
+  protected readonly ordersLoading = signal(true);
+  protected readonly ordersError = signal<string | null>(null);
   protected readonly listingForm = this.formBuilder.group({
     title: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     platform: this.formBuilder.control<Platform>('STEAM', [Validators.required]),
@@ -75,6 +85,23 @@ export class VendorDashboardPage implements OnInit {
   ngOnInit(): void {
     this.loadShop();
     this.loadListings();
+    this.loadOrders();
+    this.realtime.orderUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.vendorOrders.update((current) =>
+          current.map((order) =>
+            order.id === event.orderId
+              ? {
+                  ...order,
+                  status: event.status,
+                  deliversAt: event.deliversAt,
+                  deliveredAt: event.deliveredAt,
+                }
+              : order,
+          ),
+        );
+      });
   }
 
   protected reloadShop(): void {
@@ -83,6 +110,10 @@ export class VendorDashboardPage implements OnInit {
 
   protected reloadListings(): void {
     this.loadListings();
+  }
+
+  protected reloadOrders(): void {
+    this.loadOrders();
   }
 
   protected saveShop(): void {
@@ -294,6 +325,21 @@ export class VendorDashboardPage implements OnInit {
       error: (error: unknown) => {
         this.listingsLoading.set(false);
         this.listingsError.set(getApiErrorMessage(error, 'Unable to load your listings.'));
+      },
+    });
+  }
+
+  private loadOrders(): void {
+    this.ordersLoading.set(true);
+    this.ordersError.set(null);
+    this.vendorService.getOrders().subscribe({
+      next: (orders) => {
+        this.vendorOrders.set(orders);
+        this.ordersLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.ordersLoading.set(false);
+        this.ordersError.set(getApiErrorMessage(error, 'Unable to load your orders.'));
       },
     });
   }

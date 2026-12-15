@@ -77,6 +77,18 @@ export class CatalogPage implements OnInit {
           ),
         );
       });
+    this.realtime.catalogUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event.kind === 'listing' && event.deleted) {
+          this.listings.update((current) => current.filter((listing) => listing.id !== event.id));
+          return;
+        }
+        if (event.kind === 'shop') {
+          this.loadShops();
+        }
+        this.loadListings(true);
+      });
   }
 
   protected applyFilters(): void {
@@ -112,15 +124,20 @@ export class CatalogPage implements OnInit {
     });
   }
 
-  private loadListings(): void {
-    this.loading.set(true);
-    this.errorMessage.set(null);
+  private loadListings(silent = false): void {
+    if (!silent) {
+      this.loading.set(true);
+      this.errorMessage.set(null);
+    }
     this.catalogService.getListings(this.activeFilters).subscribe({
       next: (listings) => {
         this.listings.set(listings);
         this.loading.set(false);
       },
       error: (error: unknown) => {
+        if (silent) {
+          return;
+        }
         this.loading.set(false);
         this.errorMessage.set(getApiErrorMessage(error, 'Unable to load listings.'));
       },

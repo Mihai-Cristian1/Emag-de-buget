@@ -78,10 +78,22 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'admin/users',
+    canActivate: [roleGuard('ADMIN')],
+    loadComponent: () =>
+      import('./features/admin/admin-users').then((component) => component.AdminUsersPage),
+  },
+  {
     path: 'admin/shops',
     canActivate: [roleGuard('ADMIN')],
     loadComponent: () =>
       import('./features/admin/admin-shops').then((component) => component.AdminShopsPage),
+  },
+  {
+    path: 'dev-mailbox',
+    canActivate: [roleGuard('ADMIN')],
+    loadComponent: () =>
+      import('./features/dev-mailbox/dev-mailbox').then((component) => component.DevMailboxPage),
   },
   {
     path: '**',
