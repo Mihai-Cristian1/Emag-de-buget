@@ -5,11 +5,11 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 ## Snapshot
 
 - **Last updated:** 2026-12-15
-- **Current phase:** M3 complete → ready to start **M4 — Personalized pricing engine and live updates**
-- **Overall state:** Vendor shop/listing management with local image uploads; authenticated catalog with search/platform/shop filters; shop and listing detail pages; admin shop management table (edit/hide/delete); auth/roles/approval from M2. Catalog shows vendor base prices only until M4 adds personalized prices.
+- **Current phase:** M4 complete → ready to start **M5 — Cart, price locks, checkout, orders, real-time, email**
+- **Overall state:** Personalized pricing engine live: deterministic engine (19% tax, margin -20%..+50%, luck weights, pity 10), per-user+listing persisted prices/history, 60s Socket.IO price refresh for connected users, Angular heartbeat + realtime services, price breakdown/luck/pity/recent-rolls UI on listing detail and live price updates on catalog/shop pages.
 - **Environment verified:** Node.js `v22.23.4`, npm `10.9.9`, npx available, git configured (`Toastu`). Angular CLI 22.3.1 available locally in `frontend/node_modules` (scaffolded via npx; no global `ng` needed). Docker not installed/needed. npm registry reachable.
-- **Versions installed:** Angular 22.3.x / Material 22.3.3 / Vitest 5 via Angular CLI; Express 5.3 / TypeScript 6 / better-sqlite3 / Socket.IO / bcryptjs / jsonwebtoken / zod / multer / Vitest 5 / ESLint 10 backend.
-- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 `7205bab`; M1 `d33f45a`; M2 `60fdb41`; M3 local commit contains shops/catalog/media.
+- **Versions installed:** Angular 22.3.x / Material 22.3.3 / socket.io-client / Vitest 5 via Angular CLI; Express 5.3 / TypeScript 6 / better-sqlite3 / Socket.IO / bcryptjs / jsonwebtoken / zod / multer / Vitest 5 / ESLint 10 backend (dev `socket.io-client` for realtime tests).
+- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 `7205bab`; M1 `d33f45a`; M2 `60fdb41`; M3 `7b33248`; M4 local commit contains pricing/realtime.
 
 ## Milestone status
 
@@ -19,8 +19,8 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 | M1 — Foundation and scaffolding | ✅ Complete | Angular 22 shell + backend Express/SQLite/Socket.IO/storage/mail skeleton; health/proxy verified; tests/lint/typecheck/build pass |
 | M2 — Auth, roles, vendor approval, admin seed | ✅ Complete | Auth API + JWT/bcryptjs + role/approval middleware + seed admin + heartbeat + email templates; Angular auth pages/guards/interceptor |
 | M3 — Shops, catalog, media storage | ✅ Complete | Vendor shop/listing CRUD + logo/cover uploads; catalog filters/detail; admin shops table; storage cleanup; multer validation |
-| M4 — Personalized pricing engine + live updates | ⬜ Not started | Next: PricingEngine/luck/pity persistence, price roll scheduler, Socket.IO auth + `price:updated`, price UI/heartbeat client |
-| M5 — Cart, locks, checkout, orders, real-time, email | ⬜ Not started | |
+| M4 — Personalized pricing engine + live updates | ✅ Complete | PricingEngine/Service/scheduler/history, Socket.IO auth + `price:updated`, price/luck/pity UI, heartbeat/realtime Angular services |
+| M5 — Cart, locks, checkout, orders, real-time, email | ⬜ Not started | Next: cart API with 2h locks, mock checkout transaction/keys, order scheduler + `order:updated`, order UI/history, order confirmation email + dev mailbox endpoint |
 | M6 — Admin operations, vendor orders, polish | ⬜ Not started | |
 | M7 — Final QA, documentation, polish | ⬜ Not started | |
 
@@ -68,13 +68,24 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 - [x] Tests: backend 9 files / 30 tests pass; frontend 5 files / 15 tests pass; lint/typecheck/build pass both
 - [x] Local commit (no push)
 
-### M4 checklist (next)
-- [ ] PricingEngine (pure, deterministic with RandomSource): formula, margin tiers/luck interpolation, forced pity, computePrice rounding/min 1 cent
-- [ ] PricingService: ensureUserPrices, per-user+listing roll persistence/history (last 100), 60s scheduler for connected users, purchase/inactivity resets helper
-- [ ] Socket.IO auth handshake + rooms (`user:{id}`, `catalog`) + `price:updated` emission; reject invalid tokens
-- [ ] Catalog/shop/listing responses include personalized price breakdown + luckFactor/pityCount; recent price-history endpoint
-- [ ] Angular EngagementService visible-tab heartbeat service (15s), RealtimeService Socket.IO client, catalog/listing live price signals, price breakdown/luck/pity UI
-- [ ] Backend pricing unit tests (all rules/boundaries/seeded RNG) + socket/API tests; frontend tests; docs update; local commit
+### M4 checklist (complete)
+- [x] `PricingEngine` pure deterministic with injectable `RandomSource`: formula, 19% tax, margin tiers/luck interpolation, forced pity, rounding, min 1 cent, range validation
+- [x] `PricingService`: ensureUserPrices, per-user+listing upsert/history (last 100 pruned), 60s connected-user scheduler, 5-day inactivity reset integration, base-price change re-roll
+- [x] `EngagementService.resetAfterPurchase` (luck active time + purchased listings' pity) helper ready for M5
+- [x] Socket.IO JWT handshake, rooms (`user:{id}`, `catalog`, `admin`, `vendor:{shopId}`), scheduler per connected user, `price:updated` emission, invalid/missing token rejected `UNAUTHORIZED`
+- [x] Catalog/shop/listing APIs now return `price` breakdown; `GET /api/listings/:id` returns `{listing, recentRolls}`; `GET /api/listings/:id/price-history` returns `{rolls}`
+- [x] Angular `EngagementService` (15s heartbeat while visible) + `RealtimeService` (Socket.IO client, `price:updated$`) started/stopped by auth-aware App effect
+- [x] Angular listing cards show live final price/margin; listing detail shows base/tax/margin/final breakdown, luck meter, pity counter, recent rolls; catalog/shop/detail update prices live
+- [x] Tests: backend 13 files / 51 tests pass (engine boundaries, service persistence/resets/history, API, scheduler, realtime socket auth/events); frontend 5 files / 15 tests pass; lint/typecheck/build pass both
+- [x] Local commit (no push)
+
+### M5 checklist (next)
+- [ ] Cart repository/service/routes: GET cart, POST item (snapshot price + 2h lock), PATCH quantity, DELETE item, POST refresh expired lock; multi-shop + stock checks
+- [ ] `OrderService` transactional checkout: revalidate locks/active/stock, decrement stock, rollback on error, create order/items/keys (`XXXX-XXXX-XXXX-XXXX` unique mock), clear cart, reset luck/pity via EngagementService, order confirmation email with breakdown+keys
+- [ ] Order delivery scheduler (`ORDER_DELIVERY_DELAY_SECONDS` default 60) + periodic sweep on startup + `order:updated` realtime event; order history/detail APIs
+- [ ] Dev mailbox API endpoints per SPEC (`GET /api/dev/mailbox`, `GET /api/dev/mailbox/:id`, admin-only) list/get emails; ensure registration/confirmation emails viewable
+- [ ] Angular cart page with countdown/requote/quantities/totals/checkout; orders history/detail with pending timer + live status; add-to-cart from listing detail; email preview mailbox later M6 or now API
+- [ ] Backend cart/order/email tests + frontend tests; update docs; local commit
 
 ## Active bugs
 
@@ -104,10 +115,15 @@ _None._
 - `/api/auth/me` response shape is `{ user, luck: { accumulatedActiveSeconds, luckFactor, lastAccessAt } }`; register/login return `{ token, user }`; heartbeat returns the luck summary object.
 - Pending/rejected vendors can authenticate and call `/auth/me`, `/engagement/heartbeat`; vendor API routes enforce `requireApprovedVendor` (403 `VENDOR_NOT_APPROVED`).
 - Catalog API response shapes: `GET /api/shops -> {shops}`, `GET /api/shops/:id -> {shop, listings}`, `GET /api/listings -> {listings}` (embeds `shop {id,name,logoUrl}`), `GET /api/listings/:id -> {listing}`; vendor mutations return `{shop}`/`{listing}` (delete 204); admin `/api/admin/shops` returns `{shops}` with `owner`.
-- Catalog endpoints currently return `basePriceCents` only (no personalized `price` field yet); frontend shows base price and a note until M4. No Socket.IO events emitted yet (M4/M5/M6). Admin UI currently only `/admin/shops`; account management/dev mailbox arrive M6.
+- Catalog/shop/listing APIs now include server-computed `price` breakdown (`basePriceCents`, `taxCents`, `marginRate`, `marginCents`, `finalPriceCents`, `luckFactor`, `pityCount`, `rolledAt`). `GET /api/listings/:id` returns `{listing, recentRolls}`; `/listings/:id/price-history` returns `{rolls}`. No `price` fields in vendor listing responses (vendor sets base price only).
+- Socket.IO currently emits only `price:updated` (every 60s per connected user via `PricingScheduler`; immediate roll not emitted on connect). Rooms joined: `user:{id}`, `catalog`, `admin`, `vendor:{shopId}`; catalog/stock/order/shop/listing realtime events and client listeners arrive M5/M6.
+- Vendor base price edits are picked up on next customer access or next 60s scheduler tick (price row base mismatch triggers re-roll); vendor stock/listing/shop edits do not emit catalog realtime events yet.
+- Frontend heartbeat runs every 15s only when tab visible (`document.visibilityState === 'visible'`), started/stopped by `App` effect; socket connects on authenticated session, disconnects on logout. No offline queue; errors are silent for heartbeat.
+- Realtime test uses `socket.io-client` dev dependency and configurable internal `priceRefreshMs` option on `createRealtimeServer` (default 60s in production). Scheduler timers are per user with connection refcount; `stopAll` called on server shutdown.
 - Image uploads: JPEG/PNG/WebP only (MIME checked in multer + StorageService), max 2 MB, stored in memory during request; invalid type/size/empty returns 400 with `UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`FILE_REQUIRED`. Vendor forms input base price in EUR and convert to integer cents client-side before sending (server validates cents > 0).
-- Vendor base price/stock edits do not yet recalculate/refresh personalized prices or emit realtime catalog events; M4 scheduler & M6 realtime events will cover updates. Vendor deletion removes cover files; admin shop deletion removes logo + covers.
+- Vendor deletion removes cover files; admin shop deletion removes logo + covers. Admin UI currently only `/admin/shops`; account management/dev mailbox arrive M6.
 - Catalog search uses SQLite `instr(lower(title), lower(?))` substring match; listings from inactive shops or inactive listings are hidden from catalog/shop detail/listing detail.
+- Pricing constants from SPEC: luck weights override base weights table; forced pity uses equal weights for -20%/-10%; price history retained last 100 per user+listing; `resetAfterPurchase` helper exists but is wired into checkout only in M5.
 
 ## Decision log
 
@@ -121,9 +137,10 @@ _None._
 | 2026-12-15 | M1 implementation: Angular 22.3 + Material 22.3.3 (Vitest via CLI, ESLint via angular-eslint 22), Express 5 + TS 6 NodeNext; local storage adapter and SQLite outbox mailer implemented in foundation; full v1 DB schema included in migration 1. |
 | 2026-12-15 | M2 implementation: JWT (7d) + bcryptjs; customer auto-approved, vendor PENDING; `REJECTED`/inactive blocked at login/token auth; zod validation in auth service; trimmed/lowercased email and case-insensitive unique checks; admin seed defaults `admin` / `admin@onestopshop.local` / `Admin123!`; registration emails `welcome`/`vendor_pending`. Frontend auth landing route `/catalog` (pending/rejected vendors → `/pending-approval`). |
 | 2026-12-15 | M3 implementation: one shop per vendor; admin shop list includes owner summary; vendor ownership violations return 403; multer memory upload + StorageService MIME/size validation; replacement/deletion best-effort cleans old files; catalog hides inactive shops/listings; search server-side substring; frontend uses MoneyPipe for EUR display and ListingCard component; admin shop UI at `/admin/shops`. |
+| 2026-12-15 | M4 implementation: PricingEngine `rollMargin`/`computePrice`/`roll`; luck interpolation and forced negative pity with equal negative-tier weights; PricingService persists user_prices + pruned price_rolls; ensureUserPrices only active listings in active shops; base price changes re-roll; scheduler per connected user every 60s; `price:updated` socket payload `{listingId, price}`; Angular heartbeat 15s visible, RealtimeService, price breakdown/luck/pity/history UI. |
 
 ## Next actions
 
-1. Start M4: implement PricingEngine + PricingService + price history/pruning + scheduler; wire engagement resets into pricing.
-2. Add Socket.IO JWT handshake/rooms and `price:updated`; include personalized price breakdown in catalog/shop/listing APIs + price history.
-3. Build Angular heartbeat + socket services and listing price/luck/pity UI; add deterministic pricing tests/socket tests; update docs; local commit.
+1. Start M5: implement PriceRepository-backed cart service/routes with 2h locks, expiry checks/refresh, stock validation, multi-shop totals.
+2. Implement OrderService transactional checkout + mock key generator + email confirmation templates + order delivery scheduler/sweep + `order:updated` socket events; add orders APIs.
+3. Build Angular cart/orders UI, add-to-cart on listing detail, live order status; add dev mailbox API if time; tests; docs; local commit.

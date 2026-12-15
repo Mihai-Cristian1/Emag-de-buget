@@ -19,7 +19,7 @@ describe('CatalogPage', () => {
     httpTesting.verify();
   });
 
-  it('loads shops and listings and renders a listing card', async () => {
+  it('loads shops and priced listings and renders a listing card', async () => {
     const fixture = TestBed.createComponent(CatalogPage);
     fixture.detectChanges();
 
@@ -52,6 +52,16 @@ describe('CatalogPage', () => {
           createdAt: '2026-12-15T10:00:00.000Z',
           updatedAt: '2026-12-15T10:00:00.000Z',
           shop: { id: 1, name: 'Pixel Keys', logoUrl: null },
+          price: {
+            basePriceCents: 2999,
+            taxCents: 570,
+            marginRate: 0.1,
+            marginCents: 300,
+            finalPriceCents: 3869,
+            luckFactor: 0.25,
+            pityCount: 2,
+            rolledAt: '2026-12-15T10:00:00.000Z',
+          },
         },
       ],
     });
@@ -62,6 +72,7 @@ describe('CatalogPage', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Stellar Odyssey');
     expect(element.textContent).toContain('Pixel Keys');
-    expect(element.textContent).toContain('€29.99');
+    expect(element.textContent).toContain('€38.69');
+    expect(element.textContent).toContain('+10%');
   });
 });

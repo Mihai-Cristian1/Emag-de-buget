@@ -3,7 +3,12 @@ import { AppError } from '../middlewares/errorHandler';
 import { ListingRepository } from '../repositories/listingRepository';
 import { ShopRepository } from '../repositories/shopRepository';
 import type { StorageService } from '../storage/StorageService';
-import type { AdminShopDTO, ListingDTO, ShopDTO } from '../types/domain';
+import type {
+  AdminShopDTO,
+  PricedListingDTO,
+  ShopDTO,
+} from '../types/domain';
+import type { PricingService } from './pricingService';
 import {
   shopCreateSchema,
   shopUpdateSchema,
@@ -15,6 +20,7 @@ import { parseInput } from '../validation/parse';
 export interface ShopServiceOptions {
   db: Db;
   storage: StorageService;
+  pricingService: PricingService;
   now?: () => Date;
 }
 
@@ -28,12 +34,14 @@ export class ShopService {
   private readonly shops: ShopRepository;
   private readonly listings: ListingRepository;
   private readonly storage: StorageService;
+  private readonly pricingService: PricingService;
   private readonly now: () => Date;
 
   constructor(options: ShopServiceOptions) {
     this.shops = new ShopRepository(options.db);
     this.listings = new ListingRepository(options.db);
     this.storage = options.storage;
+    this.pricingService = options.pricingService;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -41,14 +49,27 @@ export class ShopService {
     return this.shops.listActive();
   }
 
-  getActiveShopWithListings(shopId: number): { shop: ShopDTO; listings: ListingDTO[] } {
+  getActiveShopWithListings(
+    userId: number,
+    shopId: number,
+  ): { shop: ShopDTO; listings: PricedListingDTO[] } {
     const shop = this.shops.findById(shopId);
     if (!shop || !shop.isActive) {
       throw new AppError(404, 'SHOP_NOT_FOUND', 'Shop not found.');
     }
+    const listings = this.listings.listActiveByShopId(shopId);
+    const prices = this.pricingService.getPricesForListings(
+      userId,
+      listings.map((listing) => listing.id),
+    );
     return {
       shop,
-      listings: this.listings.listActiveByShopId(shopId),
+      listings: listings.map((listing) => ({
+        ...listing,
+        price:
+          prices.get(listing.id) ??
+          this.pricingService.getUserPrice(userId, listing.id),
+      })),
     };
   }
 

@@ -91,6 +91,22 @@ export class ListingRepository {
     return row ? mapListingRow(row) : null;
   }
 
+  listActiveBasePrices(): Array<{ id: number; basePriceCents: number }> {
+    const rows = this.db
+      .prepare(
+        `SELECT l.id, l.base_price_cents
+         FROM listings l
+         JOIN shops s ON s.id = l.shop_id
+         WHERE l.is_active = 1 AND s.is_active = 1
+         ORDER BY l.id ASC`,
+      )
+      .all() as Array<{ id: number; base_price_cents: number }>;
+    return rows.map((row) => ({
+      id: row.id,
+      basePriceCents: row.base_price_cents,
+    }));
+  }
+
   listActiveByShopId(shopId: number): ListingDTO[] {
     const rows = this.db
       .prepare(

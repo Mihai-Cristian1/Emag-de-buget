@@ -3,7 +3,12 @@ import { AppError } from '../middlewares/errorHandler';
 import { ListingRepository, type CatalogListingFilters } from '../repositories/listingRepository';
 import { ShopRepository } from '../repositories/shopRepository';
 import type { StorageService } from '../storage/StorageService';
-import type { CatalogListingDTO, ListingDTO, ShopDTO } from '../types/domain';
+import type {
+  ListingDTO,
+  PricedCatalogListingDTO,
+  ShopDTO,
+} from '../types/domain';
+import type { PriceRollRecord } from '../types/pricing';
 import {
   listingCreateSchema,
   listingUpdateSchema,
@@ -11,11 +16,13 @@ import {
   type ListingUpdateInput,
 } from '../validation/catalog';
 import { parseInput } from '../validation/parse';
+import type { PricingService } from './pricingService';
 import type { UploadedImage } from './shopService';
 
 export interface ListingServiceOptions {
   db: Db;
   storage: StorageService;
+  pricingService: PricingService;
   now?: () => Date;
 }
 
@@ -23,20 +30,38 @@ export class ListingService {
   private readonly listings: ListingRepository;
   private readonly shops: ShopRepository;
   private readonly storage: StorageService;
+  private readonly pricingService: PricingService;
   private readonly now: () => Date;
 
   constructor(options: ListingServiceOptions) {
     this.listings = new ListingRepository(options.db);
     this.shops = new ShopRepository(options.db);
     this.storage = options.storage;
+    this.pricingService = options.pricingService;
     this.now = options.now ?? (() => new Date());
   }
 
-  listCatalog(filters: CatalogListingFilters): CatalogListingDTO[] {
-    return this.listings.listActiveWithShop(filters);
+  listCatalog(userId: number, filters: CatalogListingFilters): PricedCatalogListingDTO[] {
+    const listings = this.listings.listActiveWithShop(filters);
+    if (listings.length === 0) {
+      return [];
+    }
+    const prices = this.pricingService.getPricesForListings(
+      userId,
+      listings.map((listing) => listing.id),
+    );
+    return listings.map((listing) => ({
+      ...listing,
+      price:
+        prices.get(listing.id) ??
+        this.pricingService.getUserPrice(userId, listing.id),
+    }));
   }
 
-  getCatalogListing(listingId: number): CatalogListingDTO {
+  getCatalogListing(
+    userId: number,
+    listingId: number,
+  ): { listing: PricedCatalogListingDTO; recentRolls: PriceRollRecord[] } {
     const listing = this.listings.findById(listingId);
     if (!listing || !listing.isActive) {
       throw new AppError(404, 'LISTING_NOT_FOUND', 'Listing not found.');
@@ -45,14 +70,28 @@ export class ListingService {
     if (!shop || !shop.isActive) {
       throw new AppError(404, 'LISTING_NOT_FOUND', 'Listing not found.');
     }
+    const price = this.pricingService.getUserPrice(userId, listing.id);
     return {
-      ...listing,
-      shop: {
-        id: shop.id,
-        name: shop.name,
-        logoUrl: shop.logoUrl,
+      listing: {
+        ...listing,
+        shop: {
+          id: shop.id,
+          name: shop.name,
+          logoUrl: shop.logoUrl,
+        },
+        price,
       },
+      recentRolls: this.pricingService.getPriceHistory(userId, listing.id, 10),
     };
+  }
+
+  getCatalogPriceHistory(
+    userId: number,
+    listingId: number,
+    limit = 10,
+  ): PriceRollRecord[] {
+    const { listing } = this.getCatalogListing(userId, listingId);
+    return this.pricingService.getPriceHistory(userId, listing.id, limit);
   }
 
   listVendorListings(vendorId: number): ListingDTO[] {

@@ -40,6 +40,19 @@ export class EngagementService {
     return false;
   }
 
+  resetAfterPurchase(
+    userId: number,
+    purchasedListingIds: readonly number[],
+    at: Date = this.now(),
+  ): void {
+    const iso = at.toISOString();
+    const reset = this.db.transaction(() => {
+      this.luck.resetActiveTime(userId, iso);
+      this.luck.resetPityForListings(userId, purchasedListingIds);
+    });
+    reset();
+  }
+
   heartbeat(userId: number, at: Date = this.now()): LuckSummary {
     const iso = at.toISOString();
 

@@ -37,6 +37,26 @@ export interface ShopSummary {
   logoUrl: string | null;
 }
 
+export interface PriceBreakdown {
+  basePriceCents: number;
+  taxCents: number;
+  marginRate: number;
+  marginCents: number;
+  finalPriceCents: number;
+  luckFactor: number;
+  pityCount: number;
+  rolledAt: string;
+}
+
+export interface PriceRoll extends PriceBreakdown {
+  id: number;
+  userId: number;
+  listingId: number;
+  pityBefore: number;
+  pityAfter: number;
+  forcedPity: boolean;
+}
+
 export interface Listing {
   id: number;
   shopId: number;
@@ -51,13 +71,22 @@ export interface Listing {
   updatedAt: string;
 }
 
-export interface CatalogListing extends Listing {
+export interface PricedListing extends Listing {
+  price: PriceBreakdown;
+}
+
+export interface CatalogListing extends PricedListing {
   shop: ShopSummary;
 }
 
 export interface ShopDetail {
   shop: Shop;
-  listings: Listing[];
+  listings: PricedListing[];
+}
+
+export interface ListingDetailResponse {
+  listing: CatalogListing;
+  recentRolls: PriceRoll[];
 }
 
 export interface ShopOwnerSummary {

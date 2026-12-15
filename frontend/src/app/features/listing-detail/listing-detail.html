@@ -13,44 +13,126 @@
     </div>
   } @else if (listing(); as listing) {
     <div class="detail-layout">
-      <mat-card appearance="outlined" class="cover-card">
-        @if (listing.coverImageUrl) {
-          <img [src]="listing.coverImageUrl" [alt]="listing.title + ' cover'" />
-        } @else {
-          <div class="cover-placeholder">{{ platformLabels[listing.platform] }}</div>
-        }
-      </mat-card>
+      <div class="left-column">
+        <mat-card appearance="outlined" class="cover-card">
+          @if (listing.coverImageUrl) {
+            <img [src]="listing.coverImageUrl" [alt]="listing.title + ' cover'" />
+          } @else {
+            <div class="cover-placeholder">{{ platformLabels[listing.platform] }}</div>
+          }
+        </mat-card>
 
-      <mat-card appearance="outlined" class="info-card">
-        <mat-card-header>
-          <mat-card-title>{{ listing.title }}</mat-card-title>
-          <mat-card-subtitle>
-            <a [routerLink]="['/shops', listing.shop.id]">{{ listing.shop.name }}</a>
-            · {{ platformLabels[listing.platform] }}
-          </mat-card-subtitle>
-        </mat-card-header>
+        <mat-card appearance="outlined" class="info-card">
+          <mat-card-header>
+            <mat-card-title>{{ listing.title }}</mat-card-title>
+            <mat-card-subtitle>
+              <a [routerLink]="['/shops', listing.shop.id]">{{ listing.shop.name }}</a>
+              · {{ platformLabels[listing.platform] }}
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <p class="description">
+              {{ listing.description || 'No description provided by the vendor.' }}
+            </p>
+            <p class="stock-line" [class.out-of-stock]="listing.stock === 0">
+              {{ listing.stock > 0 ? listing.stock + ' keys available' : 'Currently out of stock' }}
+            </p>
+          </mat-card-content>
+        </mat-card>
+      </div>
 
-        <mat-card-content>
-          <p class="description">
-            {{ listing.description || 'No description provided by the vendor.' }}
-          </p>
+      <div class="right-column">
+        <mat-card appearance="outlined" class="price-card">
+          <mat-card-header>
+            <mat-card-title>Your personalized price</mat-card-title>
+            <mat-card-subtitle>Updates live while you are active.</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="final-price-row">
+              <span>Final price</span>
+              <strong class="final-price">{{ listing.price.finalPriceCents | money }}</strong>
+            </div>
 
-          <div class="price-panel">
-            <div class="price-row">
-              <span>Vendor base price</span>
-              <strong>{{ listing.basePriceCents | money }}</strong>
+            <dl class="breakdown">
+              <div>
+                <dt>Base price</dt>
+                <dd>{{ listing.basePriceCents | money }}</dd>
+              </div>
+              <div>
+                <dt>Tax (19%)</dt>
+                <dd>{{ listing.price.taxCents | money }}</dd>
+              </div>
+              <div>
+                <dt>Profit margin ({{ marginLabel(listing.price.marginRate) }})</dt>
+                <dd [class.deal]="listing.price.marginRate < 0">
+                  {{ listing.price.marginCents | money }}
+                </dd>
+              </div>
+            </dl>
+
+            <p class="price-note">
+              Last rolled {{ listing.price.rolledAt | date: 'medium' }}.
+            </p>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card appearance="outlined" class="luck-card">
+          <mat-card-header>
+            <mat-card-title>Luck &amp; pity</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="luck-header">
+              <span>Luck meter</span>
+              <strong>{{ luckPercent(listing.price.luckFactor) }}%</strong>
+            </div>
+            <div
+              class="meter"
+              role="progressbar"
+              aria-label="Luck meter"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="luckPercent(listing.price.luckFactor)"
+            >
+              <div class="meter-fill" [style.width.%]="luckPercent(listing.price.luckFactor)"></div>
             </div>
             <p class="price-note">
-              Your personalized price (base + tax + randomized margin) and live luck/pity updates
-              will appear here in the pricing milestone.
+              Active time in the app raises luck and shifts margins toward better deals.
             </p>
-          </div>
+            <div class="pity-row">
+              <span>Pity counter</span>
+              <strong>{{ listing.price.pityCount }} / {{ pityThreshold }}</strong>
+            </div>
+            <p class="price-note">
+              After {{ pityThreshold }} consecutive unfavorable rolls, the next price has a
+              guaranteed negative margin.
+            </p>
+          </mat-card-content>
+        </mat-card>
 
-          <p class="stock-line" [class.out-of-stock]="listing.stock === 0">
-            {{ listing.stock > 0 ? listing.stock + ' keys available' : 'Currently out of stock' }}
-          </p>
-        </mat-card-content>
-      </mat-card>
+        @if (recentRolls().length > 0) {
+          <mat-card appearance="outlined" class="history-card">
+            <mat-card-header>
+              <mat-card-title>Recent price rolls</mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+              <ul class="roll-list">
+                @for (roll of recentRolls(); track roll.id) {
+                  <li>
+                    <span class="roll-time">{{ roll.rolledAt | date: 'short' }}</span>
+                    <span class="roll-margin" [class.deal]="roll.marginRate < 0">
+                      {{ marginLabel(roll.marginRate) }}
+                    </span>
+                    <span class="roll-price">{{ roll.finalPriceCents | money }}</span>
+                    @if (roll.forcedPity) {
+                      <span class="forced-badge">Pity</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
     </div>
   }
 </section>

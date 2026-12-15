@@ -1,11 +1,17 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { getApiErrorMessage } from '../../core/api/api-error';
-import { CatalogListing, Listing, Shop } from '../../core/catalog/catalog.models';
+import {
+  CatalogListing,
+  PricedListing,
+  Shop,
+} from '../../core/catalog/catalog.models';
 import { CatalogService } from '../../core/catalog/catalog.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 import { ListingCard } from '../../shared/listing-card/listing-card';
 
 @Component({
@@ -17,6 +23,8 @@ import { ListingCard } from '../../shared/listing-card/listing-card';
 export class ShopDetailPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly catalogService = inject(CatalogService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly shop = signal<Shop | null>(null);
   protected readonly listings = signal<CatalogListing[]>([]);
@@ -25,6 +33,15 @@ export class ShopDetailPage implements OnInit {
 
   ngOnInit(): void {
     this.loadShop();
+    this.realtime.priceUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.listings.update((current) =>
+          current.map((listing) =>
+            listing.id === event.listingId ? { ...listing, price: event.price } : listing,
+          ),
+        );
+      });
   }
 
   protected reload(): void {
@@ -55,7 +72,7 @@ export class ShopDetailPage implements OnInit {
     });
   }
 
-  private attachShop(shop: Shop, listings: Listing[]): CatalogListing[] {
+  private attachShop(shop: Shop, listings: PricedListing[]): CatalogListing[] {
     const summary = { id: shop.id, name: shop.name, logoUrl: shop.logoUrl };
     return listings.map((listing) => ({ ...listing, shop: summary }));
   }

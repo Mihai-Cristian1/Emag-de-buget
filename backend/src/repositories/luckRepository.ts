@@ -97,4 +97,31 @@ export class LuckRepository {
     });
     reset();
   }
+
+  resetActiveTime(userId: number, nowIso: string): void {
+    this.db
+      .prepare(
+        `UPDATE user_luck
+         SET accumulated_active_seconds = 0,
+             last_heartbeat_at = ?,
+             last_access_at = ?,
+             updated_at = ?
+         WHERE user_id = ?`,
+      )
+      .run(nowIso, nowIso, nowIso, userId);
+  }
+
+  resetPityForListings(userId: number, listingIds: readonly number[]): void {
+    if (listingIds.length === 0) {
+      return;
+    }
+    const placeholders = listingIds.map(() => '?').join(', ');
+    this.db
+      .prepare(
+        `UPDATE user_prices
+         SET pity_count = 0
+         WHERE user_id = ? AND listing_id IN (${placeholders})`,
+      )
+      .run(userId, ...listingIds);
+  }
 }

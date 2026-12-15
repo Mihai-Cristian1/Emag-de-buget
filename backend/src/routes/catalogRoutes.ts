@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import type { AppContext } from '../context';
 import { createRequireAuth } from '../middlewares/auth';
-import { parsePositiveId } from '../utils/request';
+import { parsePositiveId, requireUser } from '../utils/request';
 import {
   catalogQuerySchema,
   type CatalogFilters,
@@ -28,18 +28,29 @@ export function createCatalogRouter(context: AppContext): Router {
   });
 
   router.get('/shops/:id', requireAuth, (req, res) => {
+    const user = requireUser(req);
     const shopId = parsePositiveId(req.params['id'] ?? '', 'shop id');
-    res.json(context.shopService.getActiveShopWithListings(shopId));
+    res.json(context.shopService.getActiveShopWithListings(user.id, shopId));
   });
 
   router.get('/listings', requireAuth, (req, res) => {
+    const user = requireUser(req);
     const filters = parseCatalogFilters(req.query);
-    res.json({ listings: context.listingService.listCatalog(filters) });
+    res.json({ listings: context.listingService.listCatalog(user.id, filters) });
   });
 
   router.get('/listings/:id', requireAuth, (req, res) => {
+    const user = requireUser(req);
     const listingId = parsePositiveId(req.params['id'] ?? '', 'listing id');
-    res.json({ listing: context.listingService.getCatalogListing(listingId) });
+    res.json(context.listingService.getCatalogListing(user.id, listingId));
+  });
+
+  router.get('/listings/:id/price-history', requireAuth, (req, res) => {
+    const user = requireUser(req);
+    const listingId = parsePositiveId(req.params['id'] ?? '', 'listing id');
+    res.json({
+      rolls: context.listingService.getCatalogPriceHistory(user.id, listingId, 10),
+    });
   });
 
   return router;

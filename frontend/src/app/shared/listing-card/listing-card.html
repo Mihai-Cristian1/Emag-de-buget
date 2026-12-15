@@ -16,9 +16,15 @@
       <a [routerLink]="['/shops', listing().shop.id]">{{ listing().shop.name }}</a>
     </p>
     <div class="price-row">
-      <span class="price-label">Base price</span>
-      <strong>{{ listing().basePriceCents | money }}</strong>
+      <span class="price-label">Your price</span>
+      <strong>{{ listing().price.finalPriceCents | money }}</strong>
     </div>
+    <p class="price-subline">
+      Base {{ listing().basePriceCents | money }}
+      <span class="margin-tag" [class.deal]="listing().price.marginRate < 0">
+        {{ marginLabel(listing().price.marginRate) }}
+      </span>
+    </p>
     <p class="stock" [class.out-of-stock]="listing().stock === 0">
       {{ listing().stock > 0 ? listing().stock + ' in stock' : 'Out of stock' }}
     </p>

@@ -64,20 +64,22 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 │           ├── core/auth/auth.interceptor.ts (Bearer JWT on /api/*)
 │           ├── core/auth/auth.guards.ts   (authGuard, guestGuard, pendingApprovalGuard, roleGuard, approvedVendorGuard, landingUrlFor)
 │           ├── core/auth/*.spec.ts        (auth service + guards tests)
-│           ├── core/catalog/catalog.models.ts  (Platform, Shop, Listing, CatalogListing, AdminShop, payloads)
-│           ├── core/catalog/catalog.service.ts (getShops/getShop/getListings/getListing)
+│           ├── core/catalog/catalog.models.ts  (Platform, Shop, Listing, PricedListing, CatalogListing, PriceBreakdown, PriceRoll, AdminShop, payloads)
+│           ├── core/catalog/catalog.service.ts (getShops/getShop/getListings/getListing/getPriceHistory)
+│           ├── core/realtime/realtime.service.ts (Socket.IO client, priceUpdated$ Subject, connect/disconnect by auth token)
+│           ├── core/engagement/engagement.service.ts (15s visible-tab heartbeat, luck signal)
 │           ├── core/vendor/vendor.service.ts   (shop/listings CRUD, logo/cover multipart upload)
 │           ├── core/admin/admin.service.ts     (admin shops list/update/delete)
 │           ├── shared/money.pipe.ts       (MoneyPipe EUR cents formatting)
-│           ├── shared/listing-card/       (ListingCard shared card with cover/base price/shop link)
+│           ├── shared/listing-card/       (ListingCard: cover, final personalized price, base/margin, shop link)
 │           └── features/
 │               ├── home/                  (health status card)
 │               ├── auth/login/            (LoginPage reactive form)
 │               ├── auth/register/         (RegisterPage reactive form + customer/vendor role)
 │               ├── auth/pending-approval/ (PendingApprovalPage with status refresh/logout)
-│               ├── catalog/               (CatalogPage search/platform/shop filters + listing grid + spec)
-│               ├── shop-detail/           (ShopDetailPage header + active listings)
-│               ├── listing-detail/        (ListingDetailPage base price/stock/description; personalized price M4)
+│               ├── catalog/               (CatalogPage filters + live-updating priced listing grid + spec)
+│               ├── shop-detail/           (ShopDetailPage header + live-updating priced listings)
+│               ├── listing-detail/        (ListingDetailPage price breakdown/luck meter/pity/recent rolls; live price updates)
 │               ├── vendor/                (VendorDashboardPage shop/logo + listing/cover CRUD)
 │               └── admin/admin-shops.ts   (AdminShopsPage table edit/hide/delete shops)
 └── backend/                               (Express 5 + TS + SQLite, Vitest, ESLint)
@@ -102,18 +104,23 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── repositories/userRepository.ts (UserRow/UserRecord mapping, lookups, create)
     │   ├── repositories/luckRepository.ts (user_luck CRUD, touchAccess, inactivity reset + pity reset)
     │   ├── repositories/shopRepository.ts (shops CRUD, active list, admin list with owner, dynamic update)
-    │   ├── repositories/listingRepository.ts (listings CRUD, catalog active filters, cover URLs by shop)
+    │   ├── repositories/listingRepository.ts (listings CRUD, catalog active filters, cover URLs by shop, listActiveBasePrices)
+    │   ├── repositories/priceRepository.ts (user_prices upsert/find, price_rolls insert/list + prune 100)
     │   ├── services/authService.ts        (register/login/me/authenticateToken, zod validation, JWT)
-    │   ├── services/engagementService.ts  (touchAccess, heartbeat credit cap, 5-day reset)
-    │   ├── services/shopService.ts        (vendor/admin shop CRUD + logo upload + cleanup)
-    │   ├── services/listingService.ts     (vendor listing CRUD + cover upload + catalog queries/ownership)
+    │   ├── services/engagementService.ts  (touchAccess, heartbeat credit cap, 5-day reset, resetAfterPurchase)
+    │   ├── services/pricingEngine.ts      (pure PricingEngine: luck, weighted margin tiers, forced pity, computePrice, roll)
+    │   ├── services/pricingService.ts     (ensure/get/roll prices, history, base-price change re-roll, resets)
+    │   ├── services/pricingScheduler.ts   (per-user 60s interval refcounted by socket connections)
+    │   ├── services/shopService.ts        (vendor/admin shop CRUD + logo upload + cleanup + priced shop detail)
+    │   ├── services/listingService.ts     (vendor listing CRUD + cover upload + priced catalog/detail/history/ownership)
     │   ├── routes/authRoutes.ts           (/api/auth/register, login, me)
     │   ├── routes/engagementRoutes.ts     (/api/engagement/heartbeat)
-    │   ├── routes/catalogRoutes.ts        (/api/shops, /api/shops/:id, /api/listings, /api/listings/:id)
+    │   ├── routes/catalogRoutes.ts        (/api/shops, /api/shops/:id, /api/listings, /api/listings/:id, /:id/price-history)
     │   ├── routes/vendorRoutes.ts         (/api/vendor/shop, /shop/logo, /listings, /listings/:id, /cover)
     │   ├── routes/adminRoutes.ts          (/api/admin/shops GET/PATCH/DELETE)
-    │   ├── realtime/socket.ts             (Socket.IO server bootstrap, CORS)
-    │   ├── types/domain.ts                (Role, ApprovalStatus, UserDTO, LuckSummary, Shop, Listing, CatalogListing...)
+    │   ├── realtime/socket.ts             (Socket.IO JWT handshake, rooms, scheduler, emits price:updated)
+    │   ├── types/domain.ts                (Role, ApprovalStatus, UserDTO, LuckSummary, Shop, Listing, PricedListing, CatalogListing...)
+    │   ├── types/pricing.ts               (PriceBreakdown, PriceRollRecord, ListingPrice)
     │   ├── types/express.d.ts             (Request.user augmentation)
     │   ├── utils/luck.ts                  (computeLuckFactor)
     │   ├── utils/request.ts               (requireUser, parsePositiveId)
@@ -122,8 +129,8 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── validation/parse.ts            (parseInput helper)
     │   ├── context.ts                     (AppContext with services, createContext, closeContext)
     │   ├── app.ts                         (Express app, CORS, /uploads static, health, auth/engagement/vendor/admin/catalog routes, errors)
-    │   └── server.ts                      (http + socket listen, graceful shutdown)
-    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, catalog)
+    │   └── server.ts                      (http + socket listen, graceful shutdown + scheduler.stopAll)
+    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, catalog, pricing-engine, pricing-service, pricing-api, realtime)
 ```
 
 ### Planned additions (M2+)
@@ -220,51 +227,55 @@ export const PRICING = {
 export interface RandomSource { next(): number; } // uniform [0,1), injectable for tests
 ```
 
-Planned service contracts (adjust names only with docs update):
+Implemented contracts:
 
 ```ts
+// backend/src/types/pricing.ts
 interface PriceBreakdown {
-  basePriceCents: number;
-  taxCents: number;
-  marginRate: number;
-  marginCents: number;
-  finalPriceCents: number;
-  luckFactor: number;
-  pityBefore: number;
-  pityAfter: number;
-  forcedPity: boolean;
-  rolledAt: string;
+  basePriceCents: number; taxCents: number;
+  marginRate: number; marginCents: number; finalPriceCents: number;
+  luckFactor: number; pityCount: number; rolledAt: string;
 }
+interface PriceRollRecord extends PriceBreakdown {
+  id: number; userId: number; listingId: number;
+  pityBefore: number; pityAfter: number; forcedPity: boolean;
+}
+interface ListingPrice { listingId: number; price: PriceBreakdown; }
 
+// backend/src/services/pricingEngine.ts
 class PricingEngine {
-  constructor(private rng: RandomSource, private config = PRICING) {}
+  constructor(options?: { rng?: RandomSource }); // default Math.random
   luckFactor(accumulatedActiveSeconds: number): number;
   rollMargin(luckFactor: number, pityCount: number): { marginRate: number; pityAfter: number; forcedPity: boolean };
   computePrice(basePriceCents: number, marginRate: number): { taxCents; marginCents; finalPriceCents };
-  rollPrice(basePriceCents: number, luckFactor: number, pityCount: number): PriceBreakdown;
+  roll(basePriceCents: number, luckFactor: number, pityCount: number): PriceComputation; // incl pityBefore/pityAfter/forcedPity
 }
 
+// backend/src/services/pricingService.ts
 class PricingService {
-  ensureUserPrices(userId: number): void;              // lazily create rows for active listings
-  rollForUserListing(userId: number, listingId: number, now?: Date): PriceBreakdown; // persists + history; handles 5-day reset
-  rollAllForUser(userId: number, now?: Date): PriceBreakdown[]; // 60s tick
-  getUserPrice(userId: number, listingId: number, now?: Date): PriceBreakdown;
-  getHistory(userId: number, listingId: number, limit = 10): PriceRoll[];
+  ensureUserPrices(userId: number, at?: Date): void;                 // active listings in active shops; create/re-roll if base changed
+  rollForUserListing(userId: number, listingId: number, at?: Date): PriceBreakdown;
+  rollAllForUser(userId: number, at?: Date): ListingPrice[];         // 60s tick
+  getUserPrice(userId: number, listingId: number, at?: Date): PriceBreakdown;
+  getPricesForListings(userId: number, listingIds: readonly number[], at?: Date): Map<number, PriceBreakdown>;
+  getPriceHistory(userId: number, listingId: number, limit?: number): PriceRollRecord[];
 }
 
-class EngagementService {
-  touchAccess(userId: number, now?: Date): void;
-  heartbeat(userId: number, now?: Date): { accumulatedActiveSeconds: number; luckFactor: number; lastAccessAt: string };
-  resetAfterPurchase(userId: number, purchasedListingIds: number[]): void; // luck active time + listing pity reset
-  applyInactivityResetIfNeeded(userId: number, now?: Date): void;         // >5 days -> luck + all pity reset
+// backend/src/services/pricingScheduler.ts
+class PricingScheduler {
+  constructor(options: { refreshMs?; rollAllForUser; onPrices; onError? });
+  addConnection(userId: number): void;    // refcounted per user; starts setInterval on first
+  removeConnection(userId: number): void; // clears interval when last connection closes
+  stopAll(): void;
+  activeUserCount(): number;
 }
 ```
 
 Rules summary (details in `SPEC.md` §6):
 - `luckFactor = min(1, activeSeconds/3600)`.
-- Effective weight = `base + luck * (lucky - base)`.
+- Effective weight = `base + luck * (lucky - base)`; forced pity draws -20%/-10% with equal weights.
 - Pity per user+listing; `pityCount >= 10` forces negative tier; favorable (`margin <= 0`) or purchase resets; 5-day inactivity resets luck + all pity.
-- Refresh scheduler runs per connected user with active socket(s), every 60s; persists `user_prices` + appends `price_rolls`, emits `price:updated` to `user:{id}`.
+- Refresh scheduler runs per connected user with active socket(s), every 60s; persists `user_prices` + appends `price_rolls` (pruned to 100), emits `price:updated` payload `{listingId, price}` to `user:{id}`.
 
 ## 5. Auth/roles contract (M2)
 
@@ -355,7 +366,8 @@ CANCELLED reserved (not in core flow)
 ```
 
 Real-time events (all via Socket.IO):
-- `price:updated` → user room; `stock:updated`, `listing:updated`, `shop:updated` → `catalog` room; `order:updated` → user room + affected vendor shop rooms; `user:updated` → user/admin rooms.
+- Implemented M4: JWT handshake (`auth.token`; rejects missing/invalid with `UNAUTHORIZED`); joins `user:{id}`, `catalog`, plus `admin` for admins and `vendor:{shopId}` for approved vendors; `price:updated` `{listingId, price}` emitted to user room on each 60s scheduler tick (configurable `priceRefreshMs` for tests).
+- Planned M5/M6: `stock:updated`, `listing:updated`, `shop:updated` → `catalog` room; `order:updated` → user room + affected vendor shop rooms; `user:updated` → user/admin rooms.
 
 ## 9. Frontend mental map (planned)
 

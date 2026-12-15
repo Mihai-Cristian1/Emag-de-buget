@@ -14,6 +14,8 @@ export interface UserDTO {
 
 export type AuthenticatedUser = UserDTO;
 
+import type { PriceBreakdown } from './pricing';
+
 export interface LuckSummary {
   accumulatedActiveSeconds: number;
   luckFactor: number;
@@ -72,4 +74,12 @@ export interface ShopSummary {
 
 export interface CatalogListingDTO extends ListingDTO {
   shop: ShopSummary;
+}
+
+export interface PricedListingDTO extends ListingDTO {
+  price: PriceBreakdown;
+}
+
+export interface PricedCatalogListingDTO extends CatalogListingDTO {
+  price: PriceBreakdown;
 }

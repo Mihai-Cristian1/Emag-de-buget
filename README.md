@@ -37,6 +37,7 @@ The One Stop Shop lets customers browse shops and game listings, see a personali
 - **Images:** Local filesystem storage behind a storage service abstraction.
 - **Email:** Local outbox (SQLite + `.eml` files); an optional SMTP adapter can be configured later through environment variables.
 - **Money:** Euro (EUR), stored as integer cents.
+- **Real-time pricing:** Personalized price rolls refresh every 60 seconds for connected users and are pushed live with Socket.IO; visible-tab heartbeats accumulate luck toward better margins.
 - **No Docker or cloud services required.** Runtime is offline after dependencies are installed.
 
 ## Project structure
@@ -131,8 +132,8 @@ All variables are optional for local development and documented in `backend/.env
 
 ## Current status
 
-Milestone M3 (shops, catalog, media storage) is complete: approved vendors can create/edit their shop, upload a logo, manage listings with base prices/stock/covers, and delete listings; customers can browse the catalog with search/platform/shop filters, open shop and listing detail pages, and see base prices; administrators can list, edit, hide, and delete shops. Images are validated and stored through the local storage service.
+Milestone M4 (personalized pricing engine and live updates) is complete: every listing shows a server-authoritative personalized price (base + 19% tax + randomized margin from -20% to +50%), with luck interpolation from active-time heartbeats, a 10-roll pity system, price history, and 60-second live price refreshes pushed over Socket.IO. Listing pages show the full breakdown, luck meter, pity counter, and recent rolls.
 
-Next milestones add the personalized randomized pricing engine with live price updates and luck/pity UI, cart/checkout/orders with price locks and confirmation emails, admin user management and dev mailbox, real-time synchronization for all changes, and final polish.
+Next milestones add the cart with 2-hour price locks, mock checkout/orders with confirmation emails and real-time delivery updates, admin user management/dev mailbox, real-time catalog events, and final polish.
 
-Backend tests cover health, migrations, storage, mail, pricing config, auth/roles, heartbeat/luck resets, admin seeding, and shop/listing/catalog/admin/media flows. Frontend tests cover the shell, health card, auth service, route guards, and catalog page.
+Backend tests cover health, migrations, storage, mail, auth/roles, heartbeat/luck resets, admin seeding, shop/listing/catalog/admin/media flows, deterministic pricing engine rules, pricing persistence/resets/history, pricing API, and Socket.IO realtime pricing. Frontend tests cover the shell, health card, auth service, route guards, and catalog page with personalized prices.

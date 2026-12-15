@@ -78,6 +78,28 @@ h2 {
   font-size: 0.8rem;
 }
 
+.price-subline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.78rem;
+}
+
+.margin-tag {
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 600;
+}
+
+.margin-tag.deal {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
 .stock {
   margin: 0.35rem 0 0;
   color: var(--mat-sys-on-surface-variant);

@@ -10,6 +10,7 @@ import { AuthService } from './services/authService';
 import { EngagementService } from './services/engagementService';
 import { ShopService } from './services/shopService';
 import { ListingService } from './services/listingService';
+import { PricingService } from './services/pricingService';
 
 export interface AppContext {
   config: AppConfig;
@@ -18,6 +19,7 @@ export interface AppContext {
   mail: MailService;
   authService: AuthService;
   engagementService: EngagementService;
+  pricingService: PricingService;
   shopService: ShopService;
   listingService: ListingService;
 }
@@ -43,8 +45,9 @@ export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
     bcryptRounds: config.nodeEnv === 'test' ? 4 : 10,
   });
   const engagementService = new EngagementService({ db });
-  const shopService = new ShopService({ db, storage });
-  const listingService = new ListingService({ db, storage });
+  const pricingService = new PricingService({ db, engagementService });
+  const shopService = new ShopService({ db, storage, pricingService });
+  const listingService = new ListingService({ db, storage, pricingService });
 
   return {
     config,
@@ -53,6 +56,7 @@ export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
     mail,
     authService,
     engagementService,
+    pricingService,
     shopService,
     listingService,
   };

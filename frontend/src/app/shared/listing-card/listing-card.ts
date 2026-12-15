@@ -14,4 +14,9 @@ import { MoneyPipe } from '../money.pipe';
 export class ListingCard {
   readonly listing = input.required<CatalogListing>();
   protected readonly platformLabels = PLATFORM_LABELS;
+
+  protected marginLabel(rate: number): string {
+    const percent = Math.round(rate * 100);
+    return percent > 0 ? `+${percent}%` : `${percent}%`;
+  }
 }

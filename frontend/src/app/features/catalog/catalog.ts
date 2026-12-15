@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -16,6 +17,7 @@ import {
   Shop,
 } from '../../core/catalog/catalog.models';
 import { CatalogService } from '../../core/catalog/catalog.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 import { ListingCard } from '../../shared/listing-card/listing-card';
 
 @Component({
@@ -35,6 +37,8 @@ import { ListingCard } from '../../shared/listing-card/listing-card';
 })
 export class CatalogPage implements OnInit {
   private readonly catalogService = inject(CatalogService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly platforms = PLATFORMS;
@@ -55,6 +59,15 @@ export class CatalogPage implements OnInit {
   ngOnInit(): void {
     this.loadShops();
     this.loadListings();
+    this.realtime.priceUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.listings.update((current) =>
+          current.map((listing) =>
+            listing.id === event.listingId ? { ...listing, price: event.price } : listing,
+          ),
+        );
+      });
   }
 
   protected applyFilters(): void {

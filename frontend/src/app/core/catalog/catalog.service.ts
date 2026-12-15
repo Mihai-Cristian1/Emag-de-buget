@@ -4,6 +4,8 @@ import { Observable, map } from 'rxjs';
 import {
   CatalogListing,
   CatalogListingFilters,
+  ListingDetailResponse,
+  PriceRoll,
   Shop,
   ShopDetail,
 } from './catalog.models';
@@ -38,9 +40,13 @@ export class CatalogService {
       .pipe(map((response) => response.listings));
   }
 
-  getListing(listingId: number): Observable<CatalogListing> {
+  getListing(listingId: number): Observable<ListingDetailResponse> {
+    return this.http.get<ListingDetailResponse>(`/api/listings/${listingId}`);
+  }
+
+  getPriceHistory(listingId: number): Observable<PriceRoll[]> {
     return this.http
-      .get<{ listing: CatalogListing }>(`/api/listings/${listingId}`)
-      .pipe(map((response) => response.listing));
+      .get<{ rolls: PriceRoll[] }>(`/api/listings/${listingId}/price-history`)
+      .pipe(map((response) => response.rolls));
   }
 }
