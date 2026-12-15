@@ -54,30 +54,55 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 │       ├── styles.scss                    (Material dark theme, system font)
 │       ├── main.ts
 │       └── app/
-│           ├── app.ts / app.html / app.scss / app.spec.ts   (toolbar shell + router outlet)
-│           ├── app.config.ts              (router + HttpClient)
-│           ├── app.routes.ts              ('' -> lazy Home; future feature routes)
+│           ├── app.ts / app.html / app.scss / app.spec.ts   (toolbar shell + auth links/user + logout)
+│           ├── app.config.ts              (router + HttpClient with authInterceptor + AuthService.initialize initializer)
+│           ├── app.routes.ts              ('' Home; login/register guest; pending-approval; catalog auth; lazy)
+│           ├── core/api/api-error.ts      (getApiErrorMessage)
 │           ├── core/api/health.service.ts (GET /api/health)
-│           └── features/home/             (home.ts/html/scss/spec, health status card)
+│           ├── core/auth/auth.models.ts   (User, Role, ApprovalStatus, AuthResponse, MeResponse, RegisterPayload)
+│           ├── core/auth/auth.service.ts  (signals, localStorage token, login/register/refresh/initialize/logout)
+│           ├── core/auth/auth.interceptor.ts (Bearer JWT on /api/*)
+│           ├── core/auth/auth.guards.ts   (authGuard, guestGuard, pendingApprovalGuard, roleGuard, approvedVendorGuard, landingUrlFor)
+│           ├── core/auth/*.spec.ts        (auth service + guards tests)
+│           └── features/
+│               ├── home/                  (health status card)
+│               ├── auth/login/            (LoginPage reactive form)
+│               ├── auth/register/         (RegisterPage reactive form + customer/vendor role)
+│               ├── auth/pending-approval/ (PendingApprovalPage with status refresh/logout)
+│               └── catalog/catalog.ts     (placeholder page until M3)
 └── backend/                               (Express 5 + TS + SQLite, Vitest, ESLint)
     ├── package.json / tsconfig*.json / vitest.config.mts / eslint.config.mjs
-    ├── .env.example
+    ├── .env.example                       (env incl. seed admin vars)
     ├── src/
     │   ├── config/env.ts                  (loadConfig + AppConfig)
     │   ├── config/pricing.ts              (PRICING constants)
     │   ├── db/connection.ts               (openDatabase, pragmas)
     │   ├── db/migrations.ts               (version 1 full schema SQL)
     │   ├── db/migrate.ts                  (runMigrations + schema_migrations)
+    │   ├── db/seed.ts                     (seedAdmin, defaults admin/Admin123!, runnable via npm run seed)
+    │   ├── middlewares/auth.ts            (createRequireAuth, requireRole, requireApprovedVendor)
     │   ├── middlewares/errorHandler.ts    (AppError, notFoundHandler, errorHandler)
+    │   ├── middlewares/validate.ts        (validateBody zod middleware for future routes)
     │   ├── storage/StorageService.ts      (interfaces + MIME/size constants)
     │   ├── storage/LocalStorageAdapter.ts (local save/delete + traversal guard)
     │   ├── mail/MailService.ts            (interfaces + MailError)
     │   ├── mail/OutboxMailService.ts      (emails table + .eml writer + list/get)
+    │   ├── mail/templates.ts              (welcome, vendor_pending builders + HTML escaping)
+    │   ├── repositories/userRepository.ts (UserRow/UserRecord mapping, lookups, create)
+    │   ├── repositories/luckRepository.ts (user_luck CRUD, touchAccess, inactivity reset + pity reset)
+    │   ├── services/authService.ts        (register/login/me/authenticateToken, zod validation, JWT)
+    │   ├── services/engagementService.ts  (touchAccess, heartbeat credit cap, 5-day reset)
+    │   ├── routes/authRoutes.ts           (/api/auth/register, login, me)
+    │   ├── routes/engagementRoutes.ts     (/api/engagement/heartbeat)
     │   ├── realtime/socket.ts             (Socket.IO server bootstrap, CORS)
-    │   ├── context.ts                     (AppContext, createContext, closeContext)
-    │   ├── app.ts                         (Express app, CORS, /uploads static, health, errors)
+    │   ├── types/domain.ts                (Role, ApprovalStatus, UserDTO, LuckSummary)
+    │   ├── types/express.d.ts             (Request.user augmentation)
+    │   ├── utils/luck.ts                  (computeLuckFactor)
+    │   ├── validation/auth.ts             (registerSchema, loginSchema)
+    │   ├── context.ts                     (AppContext with services, createContext, closeContext)
+    │   ├── app.ts                         (Express app, CORS, /uploads static, health, auth/engagement routes, errors)
     │   └── server.ts                      (http + socket listen, graceful shutdown)
-    └── tests/                             (health, migrations, storage, mail, pricing-config)
+    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed)
 ```
 
 ### Planned additions (M2+)
@@ -226,19 +251,26 @@ Rules summary (details in `SPEC.md` §6):
 type Role = 'CUSTOMER' | 'VENDOR' | 'ADMIN';
 type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
-interface UserDTO { id; username; email; role; approvalStatus; isActive; createdAt; }
+interface UserDTO { id; username; email; role; approvalStatus; isActive; createdAt; updatedAt; }
 
 class AuthService {
-  register(input: { username; email; password; role: 'CUSTOMER'|'VENDOR' }): Promise<{ token; user: UserDTO }>;
-  login(input: { identifier; password }): Promise<{ token; user: UserDTO }>;
-  verifyToken(token: string): { sub: number; role: Role };
+  register(input: unknown): Promise<{ token: string; user: UserDTO }>; // zod-validated, CUSTOMER APPROVED / VENDOR PENDING, sends welcome/vendor_pending email
+  login(input: unknown): { token: string; user: UserDTO };          // identifier = email or username; rejects inactive/rejected 403
+  me(userId: number): { user: UserDTO; luck: LuckSummary };
+  authenticateToken(token: string): AuthenticatedUser;              // verifies JWT, reloads fresh user from DB, blocks inactive/rejected
 }
 
-// Middleware chain: requireAuth -> requireRole(...roles) -> requireApprovedVendor
-// Socket handshake verifies JWT and joins rooms in socket middleware.
+class EngagementService {
+  touchAccess(userId: number, at?: Date): void;
+  applyInactivityResetIfNeeded(userId: number, at?: Date): boolean; // >5 days -> luck active time 0 + all user pity 0
+  heartbeat(userId: number, at?: Date): LuckSummary;                // credits min(elapsed, 30s), caps at 3600s
+}
+
+// Middleware factories: createRequireAuth(authService) -> requireRole(...roles) -> requireApprovedVendor
+// Socket handshake verifies JWT and joins rooms in socket middleware (M4).
 ```
 
-Seed script creates initial `ADMIN` (default dev credentials configured via env/documented in README; never self-registerable). Vendor pending blocks `/api/vendor/*` with `403`.
+Seed script `npm run seed` creates initial `ADMIN` idempotently with defaults `admin` / `admin@onestopshop.local` / `Admin123!` (env overrides `SEED_ADMIN_*`); never self-registerable. Vendor pending blocks `/api/vendor/*` with `403 VENDOR_NOT_APPROVED` once vendor routes exist (M3). Frontend token stored in `localStorage` key `oss_auth_token`; `AuthService.initialize()` runs as app initializer to restore `/api/auth/me`.
 
 ## 6. Storage contract (M1 skeleton, M3 full)
 

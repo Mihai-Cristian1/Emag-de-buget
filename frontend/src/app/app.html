@@ -1,6 +1,15 @@
 <mat-toolbar class="app-toolbar">
   <span class="brand-mark" aria-hidden="true">OSS</span>
   <span class="brand-name">The One Stop Shop</span>
+  <span class="toolbar-spacer"></span>
+
+  @if (auth.currentUser(); as user) {
+    <span class="user-chip">{{ user.username }} · {{ user.role }}</span>
+    <button mat-button type="button" (click)="logout()">Log out</button>
+  } @else {
+    <a mat-button routerLink="/login">Log in</a>
+    <a mat-button routerLink="/register">Register</a>
+  }
 </mat-toolbar>
 
 <main class="app-content">

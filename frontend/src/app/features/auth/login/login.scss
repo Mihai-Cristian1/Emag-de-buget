@@ -1,0 +1,37 @@
+.auth-page {
+  display: flex;
+  justify-content: center;
+  padding-top: 2rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-top: 1rem;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.submit-button {
+  align-self: flex-start;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--mat-sys-error);
+  font-size: 0.9rem;
+}
+
+.card-hint {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.9rem;
+  padding-left: 0.5rem;
+}

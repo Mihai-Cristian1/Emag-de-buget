@@ -1,0 +1,42 @@
+<section class="auth-page">
+  <mat-card appearance="outlined" class="auth-card">
+    <mat-card-header>
+      <mat-card-title>Vendor account status</mat-card-title>
+      <mat-card-subtitle>Administrator approval is required for vendors.</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (user(); as user) {
+        @if (user.approvalStatus === 'REJECTED') {
+          <p class="status-message status-rejected">
+            Your vendor registration for <strong>{{ user.username }}</strong> was rejected by an
+            administrator.
+          </p>
+        } @else {
+          <p class="status-message">
+            Your vendor account <strong>{{ user.username }}</strong> is waiting for administrator
+            approval. You will be able to manage your shop and listings once approved.
+          </p>
+        }
+
+        <p class="account-email">{{ user.email }}</p>
+
+        @if (errorMessage(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
+        }
+
+        <div class="actions">
+          <button
+            mat-flat-button
+            type="button"
+            (click)="refreshStatus()"
+            [disabled]="refreshing()"
+          >
+            {{ refreshing() ? 'Checking…' : 'Check status' }}
+          </button>
+          <button mat-stroked-button type="button" (click)="logout()">Log out</button>
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
+</section>

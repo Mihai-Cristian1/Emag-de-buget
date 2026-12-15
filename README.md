@@ -64,8 +64,16 @@ Start the backend in one terminal:
 ```bash
 cd backend
 cp .env.example .env   # optional; defaults work without a .env file
+npm run seed           # creates the default local admin account (idempotent)
 npm run dev            # http://127.0.0.1:3000
 ```
+
+After seeding, you can log in locally with the default admin account:
+
+- **Email or username:** `admin` (email `admin@onestopshop.local`)
+- **Password:** `Admin123!`
+
+Override the seeded admin via `SEED_ADMIN_USERNAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` before running `npm run seed`. Customers can self-register; vendor registrations wait for admin approval.
 
 Start the frontend in another terminal:
 
@@ -114,12 +122,17 @@ All variables are optional for local development and documented in `backend/.env
 | `UPLOAD_DIR` | `uploads` | Local image storage directory |
 | `MAIL_OUTBOX_DIR` | `mail-outbox` | Local `.eml` outbox directory |
 | `JWT_SECRET` | local dev value | JWT signing secret (replace locally) |
+| `SEED_ADMIN_USERNAME` | `admin` | Default seeded admin username |
+| `SEED_ADMIN_EMAIL` | `admin@onestopshop.local` | Default seeded admin email |
+| `SEED_ADMIN_PASSWORD` | `Admin123!` | Default seeded admin password (local demo only) |
 | `ENABLE_DEV_MAILBOX` | `true` | Enables admin dev mailbox endpoint |
 | `ORDER_DELIVERY_DELAY_SECONDS` | `60` | Pending-to-delivered order countdown |
 | `MAX_UPLOAD_BYTES` | `2097152` | Maximum image upload size (2 MB) |
 
 ## Current status
 
-Milestone M1 (foundation) is complete: Angular shell with Material dark theme and backend health check, Express/SQLite/Socket.IO backend skeleton, full initial database schema and migration runner, local image storage and email outbox services, lint/typecheck/unit-test setup, and local dev proxy.
+Milestone M2 (authentication and roles) is complete: email/username + password registration and login, JWT sessions, customer/vendor/admin roles, vendor approval gates, seeded admin account, active-time heartbeat endpoint, registration emails in the local outbox, and Angular login/register/pending-approval pages with route guards.
 
-Next milestones add authentication and vendor approval, shop/catalog management, the personalized pricing engine, cart/checkout/orders with real-time updates and emails, admin operations, and final polish. Default seeded accounts and demo data will be documented here as they are added.
+Next milestones add shop/catalog management and image uploads, the personalized pricing engine, cart/checkout/orders with real-time updates and emails, admin operations, and final polish. Default seeded accounts and demo data will be documented here as they are added.
+
+Backend tests currently cover health, migrations, storage, mail, pricing config, auth/roles, heartbeat/luck resets, and admin seeding. Frontend tests cover the shell, health card, auth service, and route guards.

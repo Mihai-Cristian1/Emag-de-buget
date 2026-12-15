@@ -5,11 +5,11 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 ## Snapshot
 
 - **Last updated:** 2026-12-15
-- **Current phase:** M1 complete → ready to start **M2 — Authentication, roles, vendor approval, admin seed**
-- **Overall state:** Runnable foundation: Angular 22 + Material dark shell calling backend health endpoint; Express 5 + TypeScript + SQLite schema/migrations + Socket.IO bootstrap + local storage/mail services; all checks passing.
+- **Current phase:** M2 complete → ready to start **M3 — Shops, catalog, media storage**
+- **Overall state:** Auth/roles/approval end-to-end: backend register/login/me, JWT + bcryptjs, role/approval middleware, seeded admin, heartbeat/luck accumulation, registration emails; Angular login/register/pending-approval pages, auth service/interceptor/guards, auth-aware toolbar, catalog placeholder. Catalog/vendor features start in M3.
 - **Environment verified:** Node.js `v22.23.4`, npm `10.9.9`, npx available, git configured (`Toastu`). Angular CLI 22.3.1 available locally in `frontend/node_modules` (scaffolded via npx; no global `ng` needed). Docker not installed/needed. npm registry reachable.
-- **Versions installed:** Angular 22.3.x / Material 22.3.3 / Vitest 5 via Angular CLI; Express 5.3 / TypeScript 6 / better-sqlite3 / Socket.IO / Vitest 5 / ESLint 10 backend.
-- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 local commit `7205bab` (docs); M1 local commit contains scaffolding.
+- **Versions installed:** Angular 22.3.x / Material 22.3.3 / Vitest 5 via Angular CLI; Express 5.3 / TypeScript 6 / better-sqlite3 / Socket.IO / bcryptjs / jsonwebtoken / zod / Vitest 5 / ESLint 10 backend.
+- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 local commit `7205bab` (docs); M1 local commit `d33f45a` (scaffolding); M2 local commit contains auth/roles.
 
 ## Milestone status
 
@@ -17,8 +17,8 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 |---|---|---|
 | M0 — Context bootstrap | ✅ Complete | `AGENTS.md`, `SPEC.md`, `PROGRESS.md`, `MENTAL_MAP.md`, `README.md`; local commit |
 | M1 — Foundation and scaffolding | ✅ Complete | Angular 22 shell + backend Express/SQLite/Socket.IO/storage/mail skeleton; health/proxy verified; tests/lint/typecheck/build pass |
-| M2 — Auth, roles, vendor approval, admin seed | ⬜ Not started | Next: auth routes/services, JWT/bcryptjs, role middleware, seed admin, login/register/pending UI, heartbeat endpoint |
-| M3 — Shops, catalog, media storage | ⬜ Not started | |
+| M2 — Auth, roles, vendor approval, admin seed | ✅ Complete | Auth API + JWT/bcryptjs + role/approval middleware + seed admin + heartbeat + email templates; Angular auth pages/guards/interceptor |
+| M3 — Shops, catalog, media storage | ⬜ Not started | Next: vendor shop/listing CRUD + logo/cover uploads, catalog/shop/listing APIs & pages, admin shop list, multer + validation |
 | M4 — Personalized pricing engine + live updates | ⬜ Not started | |
 | M5 — Cart, locks, checkout, orders, real-time, email | ⬜ Not started | |
 | M6 — Admin operations, vendor orders, polish | ⬜ Not started | |
@@ -45,13 +45,25 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 - [x] Verified runtime: backend starts and health returns `{status:"ok",timestamp}`; Angular dev server proxies `/api/health` to backend
 - [x] Local commit (no push)
 
-### M2 checklist (next)
-- [ ] Install `bcryptjs`, `jsonwebtoken`, `zod` (+ types) on backend
-- [ ] Auth repositories/services/routes: register, login, me; JWT + password hashing; input validation (zod)
-- [ ] Auth/role/approval middleware; admin seed script; welcome/vendor-pending email templates
-- [ ] Engagement service + `POST /api/engagement/heartbeat` (active-time credit cap)
-- [ ] Frontend auth service/interceptor/guards, login/register/pending-approval pages, role-aware shell
-- [ ] Backend/frontend unit tests; docs update; local commit
+### M2 checklist (complete)
+- [x] Installed `bcryptjs`, `jsonwebtoken`, `zod` (+ `@types/jsonwebtoken`) on backend
+- [x] User/Luck repositories; AuthService register/login/me/authenticateToken; zod validation; JWT + bcryptjs
+- [x] Auth/role/approval middleware (`createRequireAuth`, `requireRole`, `requireApprovedVendor`); `/api/auth/*`, `/api/engagement/heartbeat`
+- [x] `seedAdmin` script (`npm run seed`) idempotent; default admin `admin` / `Admin123!` documented in README/.env.example
+- [x] Welcome + vendor_pending email templates written through outbox on registration
+- [x] EngagementService heartbeat (visible-tab credit cap 30s, 60-min luck cap, 5-day inactivity reset of luck + all pity)
+- [x] Angular AuthService (signals/localStorage/initialize app initializer), auth interceptor, guards, auth-aware toolbar, login/register/pending-approval pages, catalog placeholder
+- [x] Tests: backend 8 files / 24 tests pass; frontend 4 files / 14 tests pass; lint/typecheck/build pass both
+- [x] `npm run seed` verified locally (created then reported existing admin)
+- [x] Local commit (no push)
+
+### M3 checklist (next)
+- [ ] Install/configure `multer` (memory storage) for backend image uploads
+- [ ] Shop + listing repositories/services/routes; vendor ownership checks; admin shop list/edit/delete; zod validation
+- [ ] Logo/cover upload endpoints using StorageService; replace deletes old file; static `/uploads` works
+- [ ] Catalog endpoints `/api/shops`, `/api/shops/:id`, `/api/listings`, `/api/listings/:id` (auth; initial pricing placeholder until M4)
+- [ ] Angular catalog/shop/listing pages, vendor dashboard shop/listing forms + image upload/preview, admin shops table; guards/routes
+- [ ] Seed demo shops/listings optional; unit tests backend/frontend; docs update; local commit
 
 ## Active bugs
 
@@ -74,7 +86,12 @@ _None._
 - Backend uses TypeScript 6 with `module`/`moduleResolution` `NodeNext` (package remains CommonJS; emits `dist/`); Vitest config is `vitest.config.mts`.
 - Frontend generated with Angular CLI 22 (Vitest unit-test builder); `index.html` intentionally has no Google Fonts/Material Icons external links to stay offline. System font stack is used; avoid `mat-icon` unless an offline icon solution is added.
 - Frontend dev server proxy is configured in `angular.json` via `proxy.conf.json`; backend defaults to `127.0.0.1:3000`, frontend `localhost:4200`.
-- Runtime SQLite DB (`backend/data/app.db`), uploads, and mail outbox currently created from local smoke verification and ignored by git; delete them anytime to reset.
+- Runtime SQLite DB (`backend/data/app.db`), uploads, and mail outbox currently created from local smoke verification and ignored by git; delete them anytime to reset. Local DB already contains the default seeded admin.
+- Auth: JWT stored in `localStorage` (`oss_auth_token`) for local demo simplicity; bcrypt cost 10 in dev/prod, cost 4 when `NODE_ENV=test` to keep tests fast.
+- Default local admin (from `npm run seed`): username `admin`, email `admin@onestopshop.local`, password `Admin123!` (override with `SEED_ADMIN_*` env vars). Admin management APIs/routes arrive in M6; admin currently lands on `/catalog`.
+- Registration email templates implemented: `welcome` (customer) and `vendor_pending` (vendor); order confirmation arrives in M5. Registration awaits mail outbox write (local, deterministic).
+- `/api/auth/me` response shape is `{ user, luck: { accumulatedActiveSeconds, luckFactor, lastAccessAt } }`; register/login return `{ token, user }`; heartbeat returns the luck summary object.
+- Pending/rejected vendors can authenticate and call `/auth/me`, `/engagement/heartbeat`; vendor API routes enforce `requireApprovedVendor` (403 `VENDOR_NOT_APPROVED`).
 
 ## Decision log
 
@@ -86,9 +103,10 @@ _None._
 | 2026-12-15 | Email events: registration (welcome/vendor pending) + order confirmation with keys. Storage: images only (logos/covers, ≤2MB). Admin "DB view" = account management table. |
 | 2026-12-15 | README must not list documentation markdown files. No presentation/team-ownership content. |
 | 2026-12-15 | M1 implementation: Angular 22.3 + Material 22.3.3 (Vitest via CLI, ESLint via angular-eslint 22), Express 5 + TS 6 NodeNext; local storage adapter and SQLite outbox mailer implemented in foundation; full v1 DB schema included in migration 1. |
+| 2026-12-15 | M2 implementation: JWT (7d) + bcryptjs; customer auto-approved, vendor PENDING; `REJECTED`/inactive blocked at login/token auth; zod validation in auth service; trimmed/lowercased email and case-insensitive unique checks; admin seed defaults `admin` / `admin@onestopshop.local` / `Admin123!`; registration emails `welcome`/`vendor_pending`. Frontend auth landing route `/catalog` (pending/rejected vendors → `/pending-approval`). |
 
 ## Next actions
 
-1. Start M2: install `bcryptjs`, `jsonwebtoken`, `zod`; implement auth service/routes/middleware + admin seed + heartbeat.
-2. Build Angular auth core (service/interceptor/guards) and login/register/pending-approval pages.
-3. Add unit tests for auth/roles/heartbeat/seed; update docs; local commit.
+1. Start M3: install `multer`; implement shop/listing repositories, services, routes with ownership and admin permissions.
+2. Add image upload endpoints using `StorageService` + old-file cleanup; catalog/shop/listing read APIs.
+3. Build Angular catalog/shop/listing pages, vendor dashboard, admin shops table; add tests; update docs; local commit.

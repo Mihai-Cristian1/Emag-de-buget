@@ -6,12 +6,16 @@ import { LocalStorageAdapter } from './storage/LocalStorageAdapter';
 import type { StorageService } from './storage/StorageService';
 import { OutboxMailService } from './mail/OutboxMailService';
 import type { MailService } from './mail/MailService';
+import { AuthService } from './services/authService';
+import { EngagementService } from './services/engagementService';
 
 export interface AppContext {
   config: AppConfig;
   db: Db;
   storage: StorageService;
   mail: MailService;
+  authService: AuthService;
+  engagementService: EngagementService;
 }
 
 export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
@@ -28,8 +32,15 @@ export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
     db,
     outboxDir: config.mailOutboxDir,
   });
+  const authService = new AuthService({
+    db,
+    mail,
+    config,
+    bcryptRounds: config.nodeEnv === 'test' ? 4 : 10,
+  });
+  const engagementService = new EngagementService({ db });
 
-  return { config, db, storage, mail };
+  return { config, db, storage, mail, authService, engagementService };
 }
 
 export function closeContext(context: AppContext): void {

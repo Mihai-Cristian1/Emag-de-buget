@@ -2,6 +2,8 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import type { AppContext } from './context';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
+import { createAuthRouter } from './routes/authRoutes';
+import { createEngagementRouter } from './routes/engagementRoutes';
 
 export function createApp(context: AppContext): Express {
   const app = express();
@@ -23,6 +25,9 @@ export function createApp(context: AppContext): Express {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use('/api/auth', createAuthRouter(context));
+  app.use('/api/engagement', createEngagementRouter(context));
 
   app.use('/api', notFoundHandler);
   app.use(notFoundHandler);

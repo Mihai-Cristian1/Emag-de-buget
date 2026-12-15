@@ -1,0 +1,15 @@
+.catalog-placeholder {
+  display: flex;
+  justify-content: center;
+  padding-top: 2rem;
+}
+
+mat-card {
+  width: 100%;
+  max-width: 640px;
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 1.5;
+}
