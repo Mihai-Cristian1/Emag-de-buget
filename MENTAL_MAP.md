@@ -1,0 +1,364 @@
+# MENTAL_MAP.md — The One Stop Shop
+
+Living mental map of architecture, structure, data, and key contracts. Update whenever files, schemas, events, or service contracts change. Items marked **planned** are target state for upcoming milestones (M0 currently has no application code).
+
+## 1. High-level architecture
+
+```text
+┌──────────────────────────── Browser (Angular SPA, Material dark) ───────────────────────────┐
+│  Features: auth · catalog · listing detail · cart · orders · vendor · admin · dev-mailbox    │
+│  Core: AuthService (JWT/localStorage) · ApiClient (HTTP interceptor) · RealtimeService       │
+│        EngagementService (visible-tab heartbeat 15s) · route guards (auth/role/approved)     │
+└───────────────┬──────────────────────────────────────────────────┬───────────────────────────┘
+                │ HTTP JSON /api (REST)                             │ WebSocket Socket.IO
+                ▼                                                  ▼
+┌──────────────────────────── Backend (Express + TypeScript) ──────────────────────────────────┐
+│  routes → controllers → services → repositories → SQLite (better-sqlite3)                     │
+│  Middlewares: JWT auth · role/approval guards · zod validation · error envelope · multer     │
+│  Services: AuthService · PricingService · PricingEngine · EngagementService · CartService     │
+│            OrderService · OrderScheduler · CatalogService · AdminService · StorageService     │
+│            MailService · RealtimeService (Socket.IO gateway)                                 │
+└───────┬────────────────────────┬───────────────────────┬────────────────────┬─────────────────┘
+        │                        │                       │                    │
+        ▼                        ▼                       ▼                    ▼
+  SQLite file             backend/uploads/        backend/mail-outbox/   optional SMTP
+  backend/data/app.db     (covers/logos)          (.eml + emails table)  (env adapter)
+```
+
+- Runtime is fully local/offline after `npm install`: SQLite file, local uploads, local outbox, local Socket.IO.
+- Frontend and backend run as two dev processes (likely ports 4200 and 3000; confirm in M1 README).
+- Server is authoritative for all prices, locks, roles, stock, keys, and order transitions.
+
+## 2. Repository file tree
+
+### Current (M0)
+
+```text
+/
+├── AGENTS.md
+├── SPEC.md
+├── PROGRESS.md
+├── MENTAL_MAP.md
+├── README.md
+├── REQUIREMENTS.md          (read-only)
+├── DOCS-GENERAL.md          (read-only)
+└── .git/
+```
+
+### Target layout (to be filled in as milestones land)
+
+```text
+/
+├── frontend/                              (M1+)
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── app.config.ts
+│   │   │   ├── app.routes.ts
+│   │   │   ├── core/
+│   │   │   │   ├── api/                   (ApiClient / interceptors / models)
+│   │   │   │   ├── auth/                  (AuthService, guards)
+│   │   │   │   ├── realtime/              (RealtimeService socket wrapper)
+│   │   │   │   └── engagement/            (heartbeat service)
+│   │   │   ├── shared/                    (UI helpers, pipes, money formatting)
+│   │   │   ├── features/
+│   │   │   │   ├── auth/                  (login, register, pending-approval)
+│   │   │   │   ├── catalog/               (catalog, shop, listing detail)
+│   │   │   │   ├── cart/
+│   │   │   │   ├── orders/
+│   │   │   │   ├── vendor/
+│   │   │   │   ├── admin/
+│   │   │   │   └── dev-mailbox/
+│   │   │   └── layout/                    (shell/sidenav/toolbar)
+│   │   ├── styles.scss
+│   │   └── main.ts
+│   └── ... Angular config/tests
+└── backend/                               (M1+)
+    ├── src/
+    │   ├── config/                        (env.ts, pricing.ts)
+    │   ├── db/                            (connection.ts, migrate.ts, schema.sql, seed.ts)
+    │   ├── middlewares/                   (auth.ts, roles.ts, validate.ts, error.ts, upload.ts)
+    │   ├── routes/                        (auth, engagement, catalog, vendor, cart, orders, admin, dev, uploads)
+    │   ├── controllers/
+    │   ├── services/
+    │   ├── repositories/
+    │   ├── realtime/                      (socket.ts, events.ts)
+    │   ├── storage/                       (StorageService.ts, LocalStorageAdapter.ts)
+    │   ├── mail/                          (MailService.ts, OutboxAdapter.ts, templates.ts)
+    │   ├── utils/                         (money.ts, keys.ts, random.ts, time.ts)
+    │   ├── app.ts                         (express wiring)
+    │   └── server.ts                      (http + socket listen)
+    ├── tests/                             (unit tests)
+    ├── data/                              (gitignored app.db)
+    ├── uploads/                           (gitignored)
+    ├── mail-outbox/                       (gitignored .eml)
+    └── ...
+```
+
+## 3. Domain model / ER diagram
+
+```text
+users (1) ──< (1) user_luck
+  │ 1
+  │ owns (0..1)
+  ▼
+shops (1) ──< listings (1) ──< user_prices (0..1 per user)
+                    │              ▲
+                    │              └── user (N)  [UNIQUE(user_id, listing_id)]
+                    │
+                    ├──< cart_items >── users         [price snapshot + lockedUntil]
+                    ├──< order_items
+                    └──< price_rolls >── users        [history, last 100 per pair]
+
+orders (N) ──> users (owner)
+  │ 1
+  ├──< order_items (shop snapshot, price snapshot, quantity)
+  │       │ 1
+  │       └──< order_item_keys (mock key codes, UNIQUE)
+  └── status: PENDING ──(deliversAt due)──> DELIVERED
+                 └──> CANCELLED (reserved)
+
+emails (outbox: template, to, subject, text/html, status, createdAt)
+                                                                  [created_at not shown on all tables]
+```
+
+Key invariants:
+- One shop per vendor (`shops.owner_id UNIQUE`).
+- One cart per user represented by `cart_items` rows, `UNIQUE(user_id, listing_id)`.
+- All money integer euro cents; margin rates REAL in `[-0.20, 0.50]`.
+- Order/item rows snapshot prices and listing/shop names so later edits don't rewrite history.
+- Keys generated per purchased unit and stored in `order_item_keys`.
+
+## 4. Pricing engine contract (M4)
+
+Config module `backend/src/config/pricing.ts`:
+
+```ts
+export const PRICING = {
+  TAX_RATE: 0.19,
+  MARGIN_TIERS: [
+    { rate: -0.20, baseWeight: 1,  luckyWeight: 15 },
+    { rate: -0.10, baseWeight: 4,  luckyWeight: 20 },
+    { rate:  0.00, baseWeight: 10, luckyWeight: 20 },
+    { rate:  0.10, baseWeight: 25, luckyWeight: 20 },
+    { rate:  0.20, baseWeight: 30, luckyWeight: 12 },
+    { rate:  0.35, baseWeight: 20, luckyWeight: 8  },
+    { rate:  0.50, baseWeight: 10, luckyWeight: 5  },
+  ],
+  PRICE_REFRESH_MS: 60_000,
+  LUCK_MAX_SECONDS: 3_600,
+  HEARTBEAT_MAX_CREDIT_SECONDS: 30,
+  PITY_THRESHOLD: 10,
+  PITY_INACTIVITY_DAYS: 5,
+  PRICE_LOCK_MS: 7_200_000,
+  ORDER_DELIVERY_DELAY_SECONDS: 60,
+} as const;
+
+export interface RandomSource { next(): number; } // uniform [0,1), injectable for tests
+```
+
+Planned service contracts (adjust names only with docs update):
+
+```ts
+interface PriceBreakdown {
+  basePriceCents: number;
+  taxCents: number;
+  marginRate: number;
+  marginCents: number;
+  finalPriceCents: number;
+  luckFactor: number;
+  pityBefore: number;
+  pityAfter: number;
+  forcedPity: boolean;
+  rolledAt: string;
+}
+
+class PricingEngine {
+  constructor(private rng: RandomSource, private config = PRICING) {}
+  luckFactor(accumulatedActiveSeconds: number): number;
+  rollMargin(luckFactor: number, pityCount: number): { marginRate: number; pityAfter: number; forcedPity: boolean };
+  computePrice(basePriceCents: number, marginRate: number): { taxCents; marginCents; finalPriceCents };
+  rollPrice(basePriceCents: number, luckFactor: number, pityCount: number): PriceBreakdown;
+}
+
+class PricingService {
+  ensureUserPrices(userId: number): void;              // lazily create rows for active listings
+  rollForUserListing(userId: number, listingId: number, now?: Date): PriceBreakdown; // persists + history; handles 5-day reset
+  rollAllForUser(userId: number, now?: Date): PriceBreakdown[]; // 60s tick
+  getUserPrice(userId: number, listingId: number, now?: Date): PriceBreakdown;
+  getHistory(userId: number, listingId: number, limit = 10): PriceRoll[];
+}
+
+class EngagementService {
+  touchAccess(userId: number, now?: Date): void;
+  heartbeat(userId: number, now?: Date): { accumulatedActiveSeconds: number; luckFactor: number; lastAccessAt: string };
+  resetAfterPurchase(userId: number, purchasedListingIds: number[]): void; // luck active time + listing pity reset
+  applyInactivityResetIfNeeded(userId: number, now?: Date): void;         // >5 days -> luck + all pity reset
+}
+```
+
+Rules summary (details in `SPEC.md` §6):
+- `luckFactor = min(1, activeSeconds/3600)`.
+- Effective weight = `base + luck * (lucky - base)`.
+- Pity per user+listing; `pityCount >= 10` forces negative tier; favorable (`margin <= 0`) or purchase resets; 5-day inactivity resets luck + all pity.
+- Refresh scheduler runs per connected user with active socket(s), every 60s; persists `user_prices` + appends `price_rolls`, emits `price:updated` to `user:{id}`.
+
+## 5. Auth/roles contract (M2)
+
+```ts
+type Role = 'CUSTOMER' | 'VENDOR' | 'ADMIN';
+type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+interface UserDTO { id; username; email; role; approvalStatus; isActive; createdAt; }
+
+class AuthService {
+  register(input: { username; email; password; role: 'CUSTOMER'|'VENDOR' }): Promise<{ token; user: UserDTO }>;
+  login(input: { identifier; password }): Promise<{ token; user: UserDTO }>;
+  verifyToken(token: string): { sub: number; role: Role };
+}
+
+// Middleware chain: requireAuth -> requireRole(...roles) -> requireApprovedVendor
+// Socket handshake verifies JWT and joins rooms in socket middleware.
+```
+
+Seed script creates initial `ADMIN` (default dev credentials configured via env/documented in README; never self-registerable). Vendor pending blocks `/api/vendor/*` with `403`.
+
+## 6. Storage contract (M1 skeleton, M3 full)
+
+```ts
+interface StoredFile { url: string; relativePath: string; size: number; mimeType: string; }
+
+interface StorageService {
+  saveImage(file: { buffer: Buffer; mimetype: string; size: number }, folder: 'logos' | 'covers'): Promise<StoredFile>;
+  deleteByUrl(url: string): Promise<void>;
+}
+
+class LocalStorageAdapter implements StorageService {
+  // writes randomized filename under backend/uploads/<folder>/; rejects non jpeg/png/webp or >2MB;
+  // served statically via /uploads; deleteByUrl prevents path traversal.
+}
+```
+
+Local adapter writes randomized safe filenames, removes previous file on replace/delete, and returns `/uploads/{folder}/{filename}`.
+
+## 7. Mail contract (M1 skeleton, M2/M5 templates)
+
+```ts
+interface MailMessage { to: string; subject: string; text: string; html: string; template: string; }
+
+interface MailService {
+  send(message: MailMessage): Promise<void>; // persists row in emails + writes .eml to mail-outbox; optional SMTP adapter
+  list(): EmailRecord[];                    // admin dev mailbox
+  get(id: number): EmailRecord | null;
+}
+
+// Templates planned: welcome, vendor_pending, order_confirmation (includes breakdown + mock keys)
+```
+
+## 8. Cart/order contracts (M5)
+
+```ts
+class CartService {
+  getCart(userId): CartView; // items joined with listing/shop + expired flag + totals
+  addItem(userId, listingId, quantity): CartItem; // snapshot current user price, lockedUntil = now + 2h
+  updateQuantity(userId, itemId, quantity): CartItem;
+  removeItem(userId, itemId): void;
+  refreshLock(userId, itemId): CartItem; // re-snapshot current price + new 2h lock
+}
+
+class OrderService {
+  checkout(userId): OrderDetail; // SQLite transaction; validates locks/stock/active; decrement stock;
+                                 // create order + items + unique keys; clear cart; reset pricing state;
+                                 // send email; schedule delivery; returns order
+  transitionDueOrders(now?: Date): OrderDTO[]; // PENDING with deliversAt <= now -> DELIVERED + emit
+  listForUser(userId): OrderDTO[];
+  getForUser(userId, orderId): OrderDetail; // includes keys
+}
+```
+
+Order lifecycle:
+
+```text
+[cart] --checkout (mock payment)--> PENDING (paidAt=now, deliversAt=now+60s)
+PENDING --deliversAt reached (timer/sweep)--> DELIVERED (deliveredAt=now)
+CANCELLED reserved (not in core flow)
+```
+
+Real-time events (all via Socket.IO):
+- `price:updated` → user room; `stock:updated`, `listing:updated`, `shop:updated` → `catalog` room; `order:updated` → user room + affected vendor shop rooms; `user:updated` → user/admin rooms.
+
+## 9. Frontend mental map (planned)
+
+- `core/auth/AuthService`: signal `currentUser`, token persistence in localStorage, `login/register/logout`, role helper flags.
+- `core/api`: typed DTO interfaces mirroring API/Ekl events; `authInterceptor`; error normalization.
+- `core/realtime/RealtimeService`: wraps Socket.IO client, attaches JWT in `auth.token`, exposes event streams; components/feature services subscribe and refresh data on events/reconnect.
+- `core/engagement/EngagementService`: heartbeat interval 15s only while authenticated and `document.visibilityState === 'visible'`.
+- Guards: `authGuard`, `roleGuard(role)`, `vendorApprovedGuard`, `guestGuard`; lazy-loaded feature routes.
+- Route map: `/login`, `/register`, `/pending-approval`, `/catalog`, `/shops/:id`, `/listings/:id`, `/cart`, `/orders`, `/orders/:id`, `/vendor`, `/admin/users`, `/admin/shops`, `/dev-mailbox`.
+
+Component boundary pattern: page/smart component loads data via feature service, subscribes to realtime, passes data to presentational Material components; never computes prices locally.
+
+## 10. Key flows (sequence diagrams, text)
+
+### Registration & vendor approval
+```text
+Visitor -> Angular register form -> POST /api/auth/register
+  -> AuthService validates, hashes password (bcryptjs), inserts user (CUSTOMER APPROVED / VENDOR PENDING)
+  -> creates user_luck row, writes welcome/vendor_pending email via MailService
+  -> returns JWT + user; Angular stores token, AuthService sets currentUser
+  -> Admin later: PATCH /api/admin/users/:id {approvalStatus:"APPROVED"}
+     -> emits user:updated to user:{vendorId}; vendor can now access /api/vendor/*
+```
+
+### Price roll & live update
+```text
+Login/Catalog load -> PricingService.ensureUserPrices(userId)
+  -> lazy 5-day reset check; initial rolls persist user_prices + price_rolls
+Socket connect (JWT verified) -> joins user:{id}, catalog
+Every 60s while user connected -> PricingService.rollAllForUser
+  -> EngagementService luck + user_prices pity -> PricingEngine weighted margin/pity
+  -> persist user_prices + roll history -> socket emit price:updated to user:{id}
+Angular RealtimeService -> updates listing price signal -> price breakdown UI re-renders
+Heartbeat (15s visible tab) -> POST /api/engagement/heartbeat -> luck grows up to 60 min
+```
+
+### Add to cart → checkout → delivery
+```text
+Customer clicks Add to cart -> POST /api/cart/items {listingId, quantity}
+  -> CartService snapshots current user price; lockedUntil = now+2h
+Checkout -> POST /api/orders/checkout
+  -> BEGIN transaction: revalidate locks/active/stock; decrement stock; insert order(PENDING, deliversAt=now+60s)
+     + items + unique mock keys; delete cart items; reset luck active time + purchased pity; COMMIT
+  -> MailService.send(order_confirmation with keys)
+  -> OrderScheduler schedules transition at deliversAt -> emits order:updated(DELIVERED)
+  -> Angular order page updates countdown/status; dev mailbox shows email
+Failure (expired lock/out of stock/inactive) -> ROLLBACK, 409 error, no partial changes
+```
+
+### Vendor image upload
+```text
+Vendor form file -> multipart POST /api/vendor/shop/logo or /listings/:id/cover
+  -> multer memory/disk limits + MIME/size validation
+  -> StorageService.saveImage -> LocalStorageAdapter writes uploads/<folder>/<random>.<ext>
+  -> repository updates logo_url/cover_image_url, deletes old file
+  -> RealtimeService emits shop:updated/listing:updated to catalog room
+```
+
+## 11. Design patterns used (for Q&A / mental model)
+
+- **Layered architecture** (routes/controllers/services/repositories) and **Repository** pattern over SQLite.
+- **Dependency Injection** manually via constructors/factories; Angular DI + `inject()`.
+- **Strategy + Adapter**: `RandomSource` (crypto/uniform vs seeded in tests), `StorageService`/`LocalStorageAdapter`, `MailService`/outbox vs optional SMTP.
+- **Observer/Pub-Sub**: RxJS/Angular signals + Socket.IO realtime events.
+- **State machine** for order lifecycle (`PENDING -> DELIVERED`, `CANCELLED`).
+- **Factory**: mock key generator, price quote/cart snapshot creation, email template builders.
+- **Guard/Interceptor**: Angular route guards & HTTP interceptor; Express auth/role/approval middleware.
+- **Facade**: Angular feature services expose simplified APIs to components.
+
+## 12. Update checklist for this file
+
+When adding code, update:
+- file tree,
+- new/changed interfaces/contracts in this file,
+- schema/ER changes,
+- new realtime events or routes,
+- any new sequence diagram needed for tricky flows.
