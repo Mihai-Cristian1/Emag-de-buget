@@ -315,6 +315,10 @@ if (require.main === module) {
         `[seed:demo] admin=${result.admin.username} usersCreated=${result.usersCreated} shopsCreated=${result.shopsCreated} listingsCreated=${result.listingsCreated}`,
       );
     })
+    .catch((error: unknown) => {
+      console.error('[seed:demo] failed', error);
+      process.exitCode = 1;
+    })
     .finally(() => {
       closeContext(context);
     });

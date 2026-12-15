@@ -519,63 +519,63 @@ Each milestone ends with a local commit (never push) and updated `PROGRESS.md`/`
 ### M1 — Foundation and scaffolding
 **Deliverables:** `frontend/` Angular app (Angular Material dark theme, routing shell, `/api/health` check), `backend/` Express TS app with config, SQLite connection + migration runner, health endpoint, error envelope, Socket.IO bootstrap, `StorageService` local adapter skeleton, `MailService` outbox skeleton, `.gitignore`, `.env.example`, npm scripts, lint/typecheck/unit-test setup, README run instructions updated with actual commands.
 **DOD:**
-- [ ] `npm install` instructions documented; dependencies installed in repo.
-- [ ] Backend starts, initializes SQLite schema, responds `GET /api/health` with `{status:"ok", timestamp}`.
-- [ ] Frontend builds and displays dark-themed shell calling health endpoint.
-- [ ] Backend unit test runner executes at least one passing smoke test; frontend unit test config works with at least one passing test.
-- [ ] `backend/uploads/`, `backend/data/`, `backend/mail-outbox/`, `.env` gitignored; `.env.example` documented.
-- [ ] No Docker/cloud dependencies; MENTAL_MAP/PROGRESS updated.
+- [x] `npm install` instructions documented; dependencies installed in repo.
+- [x] Backend starts, initializes SQLite schema, responds `GET /api/health` with `{status:"ok", timestamp}`.
+- [x] Frontend builds and displays dark-themed shell calling health endpoint.
+- [x] Backend unit test runner executes at least one passing smoke test; frontend unit test config works with at least one passing test.
+- [x] `backend/uploads/`, `backend/data/`, `backend/mail-outbox/`, `.env` gitignored; `.env.example` documented.
+- [x] No Docker/cloud dependencies; MENTAL_MAP/PROGRESS updated.
 
 ### M2 — Authentication, roles, vendor approval, admin seed
 **Deliverables:** Register/login/logout/me endpoints, JWT + bcryptjs, auth/role/approval middleware, luck initialization, heartbeat endpoint, seed script creating admin (+ optional demo accounts), Angular login/register/pending-approval pages, guards, interceptor, logout, registration email in outbox.
 **DOD:**
-- [ ] Customer registration logs in immediately, creates approver status `APPROVED`, initializes luck state, writes welcome email.
-- [ ] Vendor registration creates `PENDING` vendor; login works but vendor APIs return `403`; `/pending-approval` shown.
-- [ ] Admin seeded via script; admin-only APIs/route access enforced; customers/vendors rejected with `403`.
-- [ ] Duplicate username/email, bad credentials, invalid inputs return correct errors without leaking password hashes.
-- [ ] Unit tests for auth service/middleware/validation pass; Angular lint/build/tests pass; docs updated.
+- [x] Customer registration logs in immediately, creates approver status `APPROVED`, initializes luck state, writes welcome email.
+- [x] Vendor registration creates `PENDING` vendor; login works but vendor APIs return `403`; `/pending-approval` shown.
+- [x] Admin seeded via script; admin-only APIs/route access enforced; customers/vendors rejected with `403`.
+- [x] Duplicate username/email, bad credentials, invalid inputs return correct errors without leaking password hashes.
+- [x] Unit tests for auth service/middleware/validation pass; Angular lint/build/tests pass; docs updated.
 
 ### M3 — Shops, catalog, media storage
 **Deliverables:** Vendor shop CRUD + logo upload; listing CRUD + cover upload; admin shop listing; catalog/shop/listing endpoints with search/filter/platform; Angular catalog/shop/listing pages (without live pricing finalization, using placeholder or initial price display), vendor dashboard shop/listing management with image previews; StorageService implemented with local adapter and static serving; demo seed data (shops, listings, images optional).
 **DOD:**
-- [ ] Approved vendor can create/edit shop, upload/change logo, create/edit/delete listings, upload covers; pending/non-owner requests rejected.
-- [ ] Images persisted under `backend/uploads/`, served at `/uploads/*`, type/size validation enforced, old files cleaned on replace/delete.
-- [ ] Customer catalog lists active listings, search + platform/shop filters work, shop/listing detail accessible; inactive/deleted items hidden.
-- [ ] Admin can list/edit/delete shops.
-- [ ] Unit tests for storage validation/shop-listing ownership pass; Angular build/tests pass; docs updated.
+- [x] Approved vendor can create/edit shop, upload/change logo, create/edit/delete listings, upload covers; pending/non-owner requests rejected.
+- [x] Images persisted under `backend/uploads/`, served at `/uploads/*`, type/size validation enforced, old files cleaned on replace/delete.
+- [x] Customer catalog lists active listings, search + platform/shop filters work, shop/listing detail accessible; inactive/deleted items hidden.
+- [x] Admin can list/edit/delete shops.
+- [x] Unit tests for storage validation/shop-listing ownership pass; Angular build/tests pass; docs updated.
 
 ### M4 — Personalized pricing engine and live updates
 **Deliverables:** Pricing config, `PricingEngine` (pure deterministic function/config), distribution/luck/pity logic, `PricingService` persistence, price roll history, 60s per-user refresh scheduler for connected users, Socket.IO auth + `price:updated` emission, listing price breakdown + luck/pity UI + heartbeat service, admin seed unaffected.
 **DOD:**
-- [ ] Formula, weights, luck interpolation, rounding, minimum final price, forced pity, favorable reset, purchase reset, 5-day inactivity reset implemented exactly per §6.
-- [ ] Unit tests cover every pricing rule deterministically with seeded RNG (including tier boundaries, pity threshold/forced tier, luck 0/0.5/1, reset rules, cents rounding).
-- [ ] Prices are per user+listing, refresh every 60s for connected users and emit `price:updated`; UI updates without refresh and shows base/tax/margin/final/luck/pity/roll history.
-- [ ] Client never sends price values; server authoritative; non-authenticated sockets rejected.
-- [ ] Angular build/tests pass; docs updated.
+- [x] Formula, weights, luck interpolation, rounding, minimum final price, forced pity, favorable reset, purchase reset, 5-day inactivity reset implemented exactly per §6.
+- [x] Unit tests cover every pricing rule deterministically with seeded RNG (including tier boundaries, pity threshold/forced tier, luck 0/0.5/1, reset rules, cents rounding).
+- [x] Prices are per user+listing, refresh every 60s for connected users and emit `price:updated`; UI updates without refresh and shows base/tax/margin/final/luck/pity/roll history.
+- [x] Client never sends price values; server authoritative; non-authenticated sockets rejected.
+- [x] Angular build/tests pass; docs updated.
 
 ### M5 — Cart, price locks, checkout, orders, real-time, email
 **Deliverables:** Cart endpoints with 2h locks/expiry/refresh; multi-shop cart UI with countdown; mock checkout transactional flow with stock decrement, order/items/keys creation, luck/pity resets, confirmation email; order delivery scheduler + periodic sweep + real-time `order:updated`; order history/detail UI; socket updates for stock/orders; registration and confirmation email templates in outbox + `.eml` files.
 **DOD:**
-- [ ] Cart supports multiple shops, quantities, expired-lock state, refresh-requote, totals; lock immutable to price ticks/vendor edits until expiry.
-- [ ] Checkout succeeds end-to-end across two shops; atomic rollback on expired lock/out-of-stock/inactive listing; stock cannot go negative; keys unique mock codes generated and stored per item.
-- [ ] Pending order shows countdown; server transitions to `DELIVERED` at `deliversAt` (timer + sweep after restart) and pushes real-time update; order history/detail show per-shop breakdown and keys.
-- [ ] Confirmation email contains order summary and keys; written to `emails` + `.eml`; registration email still works; admin dev mailbox displays them.
-- [ ] Unit tests for cart locks, checkout transaction/rollback, key generation, order transition/email content pass; Angular build/tests pass; docs updated.
+- [x] Cart supports multiple shops, quantities, expired-lock state, refresh-requote, totals; lock immutable to price ticks/vendor edits until expiry.
+- [x] Checkout succeeds end-to-end across two shops; atomic rollback on expired lock/out-of-stock/inactive listing; stock cannot go negative; keys unique mock codes generated and stored per item.
+- [x] Pending order shows countdown; server transitions to `DELIVERED` at `deliversAt` (timer + sweep after restart) and pushes real-time update; order history/detail show per-shop breakdown and keys.
+- [x] Confirmation email contains order summary and keys; written to `emails` + `.eml`; registration email still works; admin dev mailbox displays them.
+- [x] Unit tests for cart locks, checkout transaction/rollback, key generation, order transition/email content pass; Angular build/tests pass; docs updated.
 
 ### M6 — Admin operations, vendor orders, polish
 **Deliverables:** Admin account management table (edit/deactivate/delete, approve/reject vendors) + admin shops UI; vendor orders view; real-time `user:updated`/catalog events for vendor/admin edits; dev mailbox UI; notifications/loading/empty/error states; responsive dark Material polish; comprehensive demo seed script (admin, approved/pending vendors, customers, shops, listings with images/stock).
 **DOD:**
-- [ ] Admin can view account table, approve/reject vendors, edit/deactivate/delete users (admin self-protection), edit/delete shops; vendor approval/unapproval takes effect on access and live UI.
-- [ ] Approved vendor sees orders containing own items; vendor/admin edits update catalog live via Socket.IO.
-- [ ] Admin dev mailbox UI lists and renders emails; all five course key features demonstrable from seeded data without internet.
-- [ ] All prior unit tests pass; new admin/vendor perms tests pass; no critical bugs in PROGRESS; docs updated.
+- [x] Admin can view account table, approve/reject vendors, edit/deactivate/delete users (admin self-protection), edit/delete shops; vendor approval/unapproval takes effect on access and live UI.
+- [x] Approved vendor sees orders containing own items; vendor/admin edits update catalog live via Socket.IO.
+- [x] Admin dev mailbox UI lists and renders emails; all five course key features demonstrable from seeded data without internet.
+- [x] All prior unit tests pass; new admin/vendor perms tests pass; no critical bugs in PROGRESS; docs updated.
 
 ### M7 — Final QA, documentation, and polish
 **Deliverables:** Full test/lint/build sweep, bug cleanup, README completed (setup, run commands, demo credentials, feature overview without listing documentation files), final MENTAL_MAP diagrams/contracts, final PROGRESS status/caveats, seed reset instructions.
 **DOD:**
-- [ ] Clean install and documented run steps verified locally; backend/frontend tests, typecheck, lint, builds pass.
-- [ ] Manual end-to-end demo flow works offline: register customer → heartbeat/luck → observe price tick/pity → vendor create/upload → admin approve → cart lock/countdown → checkout email → real-time delivery → admin account table.
-- [ ] No open high/critical bugs; caveats documented; final local commit created; nothing pushed.
+- [x] Clean install and documented run steps verified locally; backend/frontend tests, typecheck, lint, builds pass.
+- [x] Manual end-to-end demo flow works offline: register customer → heartbeat/luck → observe price tick/pity → vendor create/upload → admin approve → cart lock/countdown → checkout email → real-time delivery → admin account table.
+- [x] No open high/critical bugs; caveats documented; final local commit created; nothing pushed.
 
 ---
 
@@ -595,3 +595,5 @@ Each milestone ends with a local commit (never push) and updated `PROGRESS.md`/`
 - **2026-12-15:** One shop per vendor (unique owner) for simplicity; multi-shop cart creates a single order containing items grouped by shop.
 - **2026-12-15:** Pricing constants/distribution are tunable in one config file; any future change must update §6 and tests together.
 - **Assumption:** Local demo requires internet only for initial `npm install` (Angular CLI/package downloads); runtime demo is offline. If package downloads fail in this environment, stop and ask the user for setup help.
+- **2026-12-15 — M3/M4 implementation clarifications:** One shop per vendor; catalog/shop/listing responses include server-computed `price` breakdown (`basePriceCents`, `taxCents`, `marginRate`, `marginCents`, `finalPriceCents`, `luckFactor`, `pityCount`, `rolledAt`); `GET /api/listings/:id` returns `{listing, recentRolls}` and `GET /api/listings/:id/price-history` returns `{rolls}`. Socket.IO emits `price:updated {listingId, price}` per 60s connected-user tick; order scheduler polls every 1s (with startup sweep) rather than per-order timers.
+- **2026-12-15 — M5/M6 implementation clarifications:** Cart endpoints return `{cart: {items, totals}}`; checkout returns `201 {order}`; orders list `{orders}`, detail `{order}`; dev mailbox endpoints live under `/api/dev/mailbox` (admin-only, `ENABLE_DEV_MAILBOX` gate), matching the admin section of §8.5. `PATCH /api/admin/users/:id` cannot change roles and only allows `approvalStatus` for vendors; admin delete/deactivate self protections return 409. Vendor orders return only own-shop items with recalculated own totals. Demo seed script is `npm run seed:demo` (idempotent; demo accounts documented in `README.md`). All milestone DOD items above are complete; local commits only, nothing pushed.

@@ -1,6 +1,6 @@
 # MENTAL_MAP.md — The One Stop Shop
 
-Living mental map of architecture, structure, data, and key contracts. Update whenever files, schemas, events, or service contracts change. Items marked **planned** are target state for upcoming milestones (M0 currently has no application code).
+Living mental map of architecture, structure, data, and key contracts. Update whenever files, schemas, events, or service contracts change. The project is feature-complete through M7; this file describes the implemented system.
 
 ## 1. High-level architecture
 
@@ -31,7 +31,7 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 
 ## 2. Repository file tree
 
-### Current (after M1)
+### Final tree (after M7)
 
 ```text
 /
@@ -157,7 +157,7 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, seed-demo, catalog, pricing-engine, pricing-service, pricing-api, realtime, orders, admin-users)
 ```
 
-### Planned additions (M2+)
+### Feature module layout (implemented M2–M6)
 
 ```text
 frontend/src/app/
