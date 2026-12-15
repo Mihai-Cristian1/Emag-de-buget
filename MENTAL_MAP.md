@@ -31,10 +31,11 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 
 ## 2. Repository file tree
 
-### Current (M0)
+### Current (after M1)
 
 ```text
 /
+├── .gitignore
 ├── AGENTS.md
 ├── SPEC.md
 ├── PROGRESS.md
@@ -42,56 +43,73 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 ├── README.md
 ├── REQUIREMENTS.md          (read-only)
 ├── DOCS-GENERAL.md          (read-only)
-└── .git/
+├── frontend/                              (Angular 22 + Material dark, Vitest, ESLint)
+│   ├── angular.json                       (serve proxyConfig -> proxy.conf.json)
+│   ├── proxy.conf.json                    (/api, /uploads, /socket.io -> localhost:3000)
+│   ├── eslint.config.js
+│   ├── package.json / tsconfig*.json
+│   ├── README.md
+│   └── src/
+│       ├── index.html                     (no external font/icon requests)
+│       ├── styles.scss                    (Material dark theme, system font)
+│       ├── main.ts
+│       └── app/
+│           ├── app.ts / app.html / app.scss / app.spec.ts   (toolbar shell + router outlet)
+│           ├── app.config.ts              (router + HttpClient)
+│           ├── app.routes.ts              ('' -> lazy Home; future feature routes)
+│           ├── core/api/health.service.ts (GET /api/health)
+│           └── features/home/             (home.ts/html/scss/spec, health status card)
+└── backend/                               (Express 5 + TS + SQLite, Vitest, ESLint)
+    ├── package.json / tsconfig*.json / vitest.config.mts / eslint.config.mjs
+    ├── .env.example
+    ├── src/
+    │   ├── config/env.ts                  (loadConfig + AppConfig)
+    │   ├── config/pricing.ts              (PRICING constants)
+    │   ├── db/connection.ts               (openDatabase, pragmas)
+    │   ├── db/migrations.ts               (version 1 full schema SQL)
+    │   ├── db/migrate.ts                  (runMigrations + schema_migrations)
+    │   ├── middlewares/errorHandler.ts    (AppError, notFoundHandler, errorHandler)
+    │   ├── storage/StorageService.ts      (interfaces + MIME/size constants)
+    │   ├── storage/LocalStorageAdapter.ts (local save/delete + traversal guard)
+    │   ├── mail/MailService.ts            (interfaces + MailError)
+    │   ├── mail/OutboxMailService.ts      (emails table + .eml writer + list/get)
+    │   ├── realtime/socket.ts             (Socket.IO server bootstrap, CORS)
+    │   ├── context.ts                     (AppContext, createContext, closeContext)
+    │   ├── app.ts                         (Express app, CORS, /uploads static, health, errors)
+    │   └── server.ts                      (http + socket listen, graceful shutdown)
+    └── tests/                             (health, migrations, storage, mail, pricing-config)
 ```
 
-### Target layout (to be filled in as milestones land)
+### Planned additions (M2+)
 
 ```text
-/
-├── frontend/                              (M1+)
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── app.config.ts
-│   │   │   ├── app.routes.ts
-│   │   │   ├── core/
-│   │   │   │   ├── api/                   (ApiClient / interceptors / models)
-│   │   │   │   ├── auth/                  (AuthService, guards)
-│   │   │   │   ├── realtime/              (RealtimeService socket wrapper)
-│   │   │   │   └── engagement/            (heartbeat service)
-│   │   │   ├── shared/                    (UI helpers, pipes, money formatting)
-│   │   │   ├── features/
-│   │   │   │   ├── auth/                  (login, register, pending-approval)
-│   │   │   │   ├── catalog/               (catalog, shop, listing detail)
-│   │   │   │   ├── cart/
-│   │   │   │   ├── orders/
-│   │   │   │   ├── vendor/
-│   │   │   │   ├── admin/
-│   │   │   │   └── dev-mailbox/
-│   │   │   └── layout/                    (shell/sidenav/toolbar)
-│   │   ├── styles.scss
-│   │   └── main.ts
-│   └── ... Angular config/tests
-└── backend/                               (M1+)
-    ├── src/
-    │   ├── config/                        (env.ts, pricing.ts)
-    │   ├── db/                            (connection.ts, migrate.ts, schema.sql, seed.ts)
-    │   ├── middlewares/                   (auth.ts, roles.ts, validate.ts, error.ts, upload.ts)
-    │   ├── routes/                        (auth, engagement, catalog, vendor, cart, orders, admin, dev, uploads)
-    │   ├── controllers/
-    │   ├── services/
-    │   ├── repositories/
-    │   ├── realtime/                      (socket.ts, events.ts)
-    │   ├── storage/                       (StorageService.ts, LocalStorageAdapter.ts)
-    │   ├── mail/                          (MailService.ts, OutboxAdapter.ts, templates.ts)
-    │   ├── utils/                         (money.ts, keys.ts, random.ts, time.ts)
-    │   ├── app.ts                         (express wiring)
-    │   └── server.ts                      (http + socket listen)
-    ├── tests/                             (unit tests)
-    ├── data/                              (gitignored app.db)
-    ├── uploads/                           (gitignored)
-    ├── mail-outbox/                       (gitignored .eml)
-    └── ...
+frontend/src/app/
+├── core/
+│   ├── auth/                              (AuthService, authInterceptor, guards)
+│   ├── realtime/                          (RealtimeService socket wrapper)
+│   └── engagement/                        (heartbeat service)
+├── shared/                                (money/date pipes, UI helpers)
+└── features/
+    ├── auth/                              (login, register, pending-approval)
+    ├── catalog/                           (catalog, shop, listing detail)
+    ├── cart/
+    ├── orders/
+    ├── vendor/
+    ├── admin/
+    └── dev-mailbox/
+
+backend/src/
+├── db/seed.ts
+├── middlewares/                           (auth, roles, validation, upload)
+├── routes/
+├── controllers/
+├── services/                              (pricing, engagement, cart, orders, scheduler...)
+├── repositories/
+├── realtime/                              (socket auth/rooms + event emitters)
+└── utils/                                 (money, keys, random, time)
+backend/data/                              (gitignored app.db)
+backend/uploads/                           (gitignored)
+backend/mail-outbox/                       (gitignored .eml)
 ```
 
 ## 3. Domain model / ER diagram

@@ -30,25 +30,21 @@ The One Stop Shop lets customers browse shops and game listings, see a personali
 
 ## Tech stack
 
-- **Frontend:** Angular (standalone components, signals, typed reactive forms) with Angular Material dark theme.
-- **Backend:** Node.js + TypeScript + Express.
+- **Frontend:** Angular 22 (standalone components, signals, typed reactive forms) with Angular Material dark theme.
+- **Backend:** Node.js + TypeScript + Express 5.
 - **Database:** SQLite via `better-sqlite3` (single local file).
 - **Real-time:** Socket.IO.
 - **Images:** Local filesystem storage behind a storage service abstraction.
-- **Email:** Local outbox (SQLite + `.eml` files) with an optional SMTP adapter configured through environment variables.
+- **Email:** Local outbox (SQLite + `.eml` files); an optional SMTP adapter can be configured later through environment variables.
 - **Money:** Euro (EUR), stored as integer cents.
 - **No Docker or cloud services required.** Runtime is offline after dependencies are installed.
 
 ## Project structure
 
 ```text
-frontend/   Angular web application
-backend/    Express + TypeScript API, SQLite database, uploads, mail outbox
+frontend/   Angular web application (Angular Material dark theme, dev proxy to backend)
+backend/    Express + TypeScript API, SQLite schema/migrations, local uploads, mail outbox
 ```
-
-## Current status
-
-The project is in its foundation phase. The application scaffolding and setup commands will be added here as soon as the frontend and backend are created.
 
 ## Prerequisites
 
@@ -56,4 +52,74 @@ The project is in its foundation phase. The application scaffolding and setup co
 
 ## Getting started
 
-Run instructions, default seeded accounts, and environment configuration will be documented here once the application scaffold is in place.
+Install dependencies once for each package:
+
+```bash
+cd backend && npm install
+cd ../frontend && npm install
+```
+
+Start the backend in one terminal:
+
+```bash
+cd backend
+cp .env.example .env   # optional; defaults work without a .env file
+npm run dev            # http://127.0.0.1:3000
+```
+
+Start the frontend in another terminal:
+
+```bash
+cd frontend
+npm start              # http://localhost:4200
+```
+
+The Angular dev server proxies `/api`, `/uploads`, and `/socket.io` to `http://localhost:3000`. Open `http://localhost:4200` in the browser; the home page checks `GET /api/health` and shows the backend status.
+
+Runtime files (SQLite database, uploaded images, and email outbox) are created automatically under `backend/` and are ignored by git.
+
+## Useful commands
+
+Backend (`backend/`):
+
+```bash
+npm run dev        # development server with reload (tsx watch)
+npm run build      # compile TypeScript to dist/
+npm start          # run compiled server
+npm test           # unit tests (Vitest)
+npm run typecheck  # TypeScript strict typecheck
+npm run lint       # ESLint
+```
+
+Frontend (`frontend/`):
+
+```bash
+npm start          # Angular dev server with API proxy
+npm run build      # production build
+npm test           # unit tests (Vitest via Angular CLI, single run)
+npm run lint       # ESLint (TypeScript + templates)
+npm run typecheck  # TypeScript strict typecheck
+```
+
+## Backend configuration
+
+All variables are optional for local development and documented in `backend/.env.example`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | API port |
+| `HOST` | `127.0.0.1` | API bind host |
+| `FRONTEND_ORIGIN` | `http://localhost:4200` | CORS/Socket.IO origin |
+| `DATABASE_PATH` | `data/app.db` | SQLite file (relative to `backend/`) |
+| `UPLOAD_DIR` | `uploads` | Local image storage directory |
+| `MAIL_OUTBOX_DIR` | `mail-outbox` | Local `.eml` outbox directory |
+| `JWT_SECRET` | local dev value | JWT signing secret (replace locally) |
+| `ENABLE_DEV_MAILBOX` | `true` | Enables admin dev mailbox endpoint |
+| `ORDER_DELIVERY_DELAY_SECONDS` | `60` | Pending-to-delivered order countdown |
+| `MAX_UPLOAD_BYTES` | `2097152` | Maximum image upload size (2 MB) |
+
+## Current status
+
+Milestone M1 (foundation) is complete: Angular shell with Material dark theme and backend health check, Express/SQLite/Socket.IO backend skeleton, full initial database schema and migration runner, local image storage and email outbox services, lint/typecheck/unit-test setup, and local dev proxy.
+
+Next milestones add authentication and vendor approval, shop/catalog management, the personalized pricing engine, cart/checkout/orders with real-time updates and emails, admin operations, and final polish. Default seeded accounts and demo data will be documented here as they are added.

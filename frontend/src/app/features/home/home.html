@@ -1,0 +1,31 @@
+<section class="home">
+  <mat-card appearance="outlined" class="hero-card">
+    <mat-card-header>
+      <mat-card-title>The One Stop Shop</mat-card-title>
+      <mat-card-subtitle>Game keys, personalized prices, live updates.</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      <p class="intro">
+        The storefront is being built in milestones. This foundation shell verifies that the
+        Angular frontend and the Express/SQLite backend are connected.
+      </p>
+
+      <div class="status-panel" aria-live="polite">
+        @if (loading()) {
+          <mat-spinner diameter="28" aria-label="Checking backend health"></mat-spinner>
+          <span>Checking backend status…</span>
+        } @else if (error()) {
+          <p class="status status-error">{{ error() }}</p>
+          <button mat-stroked-button type="button" (click)="refreshHealth()">Retry</button>
+        } @else if (health(); as health) {
+          <p class="status status-ok">
+            Backend status: <strong>{{ health.status }}</strong>
+          </p>
+          <p class="timestamp">Last checked: {{ health.timestamp }}</p>
+          <button mat-stroked-button type="button" (click)="refreshHealth()">Check again</button>
+        }
+      </div>
+    </mat-card-content>
+  </mat-card>
+</section>

@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+.angular/
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data (SQLite, uploads, local mail outbox)
+backend/data/
+backend/uploads/
+backend/mail-outbox/
+
+# Logs / editor / OS
+*.log
+npm-debug.log*
+.DS_Store
+.idea/
+.vscode/*
+!frontend/.vscode/
