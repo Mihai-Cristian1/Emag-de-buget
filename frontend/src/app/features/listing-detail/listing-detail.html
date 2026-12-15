@@ -73,6 +73,38 @@
             <p class="price-note">
               Last rolled {{ listing.price.rolledAt | date: 'medium' }}.
             </p>
+
+            <div class="cart-controls">
+              @if (listing.stock > 0) {
+                <mat-form-field appearance="outline" class="quantity-field">
+                  <mat-label>Quantity</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    [formControl]="quantityControl"
+                    min="1"
+                    [max]="listing.stock"
+                  />
+                </mat-form-field>
+                <button
+                  mat-flat-button
+                  type="button"
+                  (click)="addToCart()"
+                  [disabled]="adding()"
+                >
+                  {{ adding() ? 'Adding…' : 'Add to cart' }}
+                </button>
+                <a mat-stroked-button routerLink="/cart">View cart</a>
+              } @else {
+                <p class="price-note">Out of stock — check back later.</p>
+              }
+            </div>
+            @if (cartMessage(); as message) {
+              <p class="cart-success" role="status">{{ message }}</p>
+            }
+            @if (cartError(); as message) {
+              <p class="form-error" role="alert">{{ message }}</p>
+            }
           </mat-card-content>
         </mat-card>
 

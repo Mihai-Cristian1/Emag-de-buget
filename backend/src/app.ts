@@ -7,6 +7,9 @@ import { createEngagementRouter } from './routes/engagementRoutes';
 import { createCatalogRouter } from './routes/catalogRoutes';
 import { createVendorRouter } from './routes/vendorRoutes';
 import { createAdminRouter } from './routes/adminRoutes';
+import { createCartRouter } from './routes/cartRoutes';
+import { createOrderRouter } from './routes/orderRoutes';
+import { createDevRouter } from './routes/devRoutes';
 
 export function createApp(context: AppContext): Express {
   const app = express();
@@ -33,6 +36,9 @@ export function createApp(context: AppContext): Express {
   app.use('/api/engagement', createEngagementRouter(context));
   app.use('/api/vendor', createVendorRouter(context));
   app.use('/api/admin', createAdminRouter(context));
+  app.use('/api/cart', createCartRouter(context));
+  app.use('/api/orders', createOrderRouter(context));
+  app.use('/api/dev', createDevRouter(context));
   app.use('/api', createCatalogRouter(context));
 
   app.use('/api', notFoundHandler);

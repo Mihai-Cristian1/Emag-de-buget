@@ -1,0 +1,167 @@
+<section class="cart-page">
+  <header class="page-header">
+    <h1>Your cart</h1>
+    <p>Prices are locked for 2 hours from when each item was added.</p>
+  </header>
+
+  @if (loading()) {
+    <div class="state-panel" aria-live="polite">
+      <mat-spinner diameter="36" aria-label="Loading cart"></mat-spinner>
+      <span>Loading cart…</span>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="state-panel">
+      <p class="form-error" role="alert">{{ message }}</p>
+      <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else if (cart(); as cart) {
+    @if (actionError(); as message) {
+      <p class="form-error action-error" role="alert">{{ message }}</p>
+    }
+
+    @if (cart.items.length === 0) {
+      <div class="state-panel">
+        <p>Your cart is empty.</p>
+        <a mat-flat-button routerLink="/catalog">Browse catalog</a>
+      </div>
+    } @else {
+      <div class="cart-layout">
+        <div class="cart-items">
+          @for (item of cart.items; track item.id) {
+            <mat-card appearance="outlined" class="cart-item" [class.expired]="isExpired(item)">
+              <mat-card-content class="item-content">
+                <div class="item-cover">
+                  @if (item.listing.coverImageUrl) {
+                    <img [src]="item.listing.coverImageUrl" [alt]="item.listing.title + ' cover'" />
+                  } @else {
+                    <span>{{ platformLabels[item.listing.platform] }}</span>
+                  }
+                </div>
+
+                <div class="item-main">
+                  <div class="item-header">
+                    <a [routerLink]="['/listings', item.listingId]">
+                      <strong>{{ item.listing.title }}</strong>
+                    </a>
+                    <button
+                      mat-button
+                      type="button"
+                      (click)="removeItem(item)"
+                      [disabled]="updatingItemId() !== null"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <p class="item-meta">
+                    {{ item.listing.shopName }} · {{ platformLabels[item.listing.platform] }}
+                  </p>
+
+                  <div class="quantity-row">
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      aria-label="Decrease quantity"
+                      (click)="changeQuantity(item, -1)"
+                      [disabled]="item.quantity <= 1 || updatingItemId() !== null"
+                    >
+                      −
+                    </button>
+                    <span class="quantity-value">{{ item.quantity }}</span>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      aria-label="Increase quantity"
+                      (click)="changeQuantity(item, 1)"
+                      [disabled]="item.quantity >= item.listing.stock || updatingItemId() !== null"
+                    >
+                      +
+                    </button>
+                    <span class="stock-hint">{{ item.listing.stock }} in stock</span>
+                  </div>
+
+                  <p class="price-line">
+                    Unit {{ item.finalPriceCents | money }}
+                    <span class="price-breakdown">
+                      (base {{ item.basePriceCents | money }} + tax {{ item.taxCents | money }} +
+                      margin {{ item.marginCents | money }})
+                    </span>
+                  </p>
+
+                  @if (isExpired(item)) {
+                    <div class="lock-expired">
+                      <span>Price lock expired — refresh to get the current price.</span>
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="refreshItem(item)"
+                        [disabled]="updatingItemId() !== null"
+                      >
+                        Refresh price
+                      </button>
+                    </div>
+                  } @else {
+                    <p class="lock-line">
+                      Price locked for <strong>{{ remainingLabel(item.lockedUntil) }}</strong>
+                    </p>
+                  }
+                </div>
+
+                <div class="item-total">
+                  <span>Line total</span>
+                  <strong>{{ item.lineTotalCents | money }}</strong>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
+        </div>
+
+        <mat-card appearance="outlined" class="summary-card">
+          <mat-card-header>
+            <mat-card-title>Order summary</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <dl class="summary-list">
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{{ cart.totals.subtotalCents | money }}</dd>
+              </div>
+              <div>
+                <dt>Tax</dt>
+                <dd>{{ cart.totals.taxCents | money }}</dd>
+              </div>
+              <div>
+                <dt>Margin</dt>
+                <dd [class.deal]="cart.totals.marginCents < 0">
+                  {{ cart.totals.marginCents | money }}
+                </dd>
+              </div>
+              <div class="summary-total">
+                <dt>Total</dt>
+                <dd>{{ cart.totals.totalCents | money }}</dd>
+              </div>
+            </dl>
+
+            @if (hasExpiredItems()) {
+              <p class="form-error" role="alert">
+                Some price locks have expired. Refresh them before checkout.
+              </p>
+            }
+
+            <button
+              mat-flat-button
+              type="button"
+              class="checkout-button"
+              (click)="checkout()"
+              [disabled]="checkingOut() || hasExpiredItems() || cart.items.length === 0"
+            >
+              {{ checkingOut() ? 'Processing…' : 'Checkout (mock payment)' }}
+            </button>
+            <p class="summary-note">
+              This is a demo store: payment is mocked and game keys are generated mock codes.
+            </p>
+          </mat-card-content>
+        </mat-card>
+      </div>
+    }
+  }
+</section>

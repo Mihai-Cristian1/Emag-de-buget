@@ -151,16 +151,14 @@ describe('Socket.IO realtime pricing', () => {
     expect(await waitForConnectError(invalid)).toBe('UNAUTHORIZED');
   });
 
-  it('authenticates sockets and emits price:updated on each refresh tick', async () => {
-    const setup = await createListingAndCustomer();
+  async function connectSocket(token: string): Promise<Socket> {
     const socket = createClient(baseUrl, {
       transports: ['websocket'],
       reconnection: false,
       forceNew: true,
-      auth: { token: setup.token },
+      auth: { token },
     });
     openSockets.push(socket);
-
     await new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('Socket did not connect')), 1500);
       socket.once('connect', () => {
@@ -172,6 +170,14 @@ describe('Socket.IO realtime pricing', () => {
         reject(error);
       });
     });
+    // Allow the server connection handler to finish joining its rooms.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return socket;
+  }
+
+  it('authenticates sockets and emits price:updated on each refresh tick', async () => {
+    const setup = await createListingAndCustomer();
+    const socket = await connectSocket(setup.token);
 
     const event = await waitForEvent<PriceUpdatedEvent>(socket, 'price:updated');
     expect(event.listingId).toBe(setup.listingId);
@@ -184,5 +190,46 @@ describe('Socket.IO realtime pricing', () => {
     socket.close();
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(realtime.scheduler.activeUserCount()).toBe(0);
+  });
+
+  it('forwards stock and order updates to authenticated sockets', async () => {
+    const setup = await createListingAndCustomer();
+    const socket = await connectSocket(setup.token);
+
+    const stockEventPromise = waitForEvent<{ listingId: number; stock: number }>(
+      socket,
+      'stock:updated',
+    );
+    const added = await request(app)
+      .post('/api/cart/items')
+      .set('Authorization', `Bearer ${setup.token}`)
+      .send({ listingId: setup.listingId, quantity: 1 });
+    expect(added.status).toBe(201);
+
+    const orderEventPromise = waitForEvent<{
+      orderId: number;
+      status: string;
+      deliversAt: string;
+      deliveredAt: string | null;
+    }>(socket, 'order:updated');
+    const checkout = await request(app)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${setup.token}`);
+    expect(checkout.status).toBe(201);
+    await expect(stockEventPromise).resolves.toEqual({
+      listingId: setup.listingId,
+      stock: 4,
+    });
+
+    const order = checkout.body.order as { id: number; deliversAt: string };
+    const future = new Date(Date.parse(order.deliversAt) + 1000);
+    testContext.context.orderService.deliverDueOrders(future);
+
+    await expect(orderEventPromise).resolves.toEqual({
+      orderId: order.id,
+      status: 'DELIVERED',
+      deliversAt: order.deliversAt,
+      deliveredAt: future.toISOString(),
+    });
   });
 });

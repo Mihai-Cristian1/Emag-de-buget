@@ -10,6 +10,7 @@ const app = createApp(context);
 const httpServer = http.createServer(app);
 const realtime = createRealtimeServer(httpServer, context);
 
+realtime.orderScheduler.start();
 httpServer.listen(config.port, config.host, () => {
   console.log(`[api] The One Stop Shop API listening on http://${config.host}:${config.port}`);
 });
@@ -22,6 +23,7 @@ function shutdown(): void {
   shuttingDown = true;
 
   realtime.scheduler.stopAll();
+  realtime.orderScheduler.stop();
   realtime.io.close();
   httpServer.close(() => {
     closeContext(context);

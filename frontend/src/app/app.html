@@ -4,6 +4,8 @@
 
   @if (auth.currentUser()) {
     <a mat-button routerLink="/catalog" class="nav-link">Catalog</a>
+    <a mat-button routerLink="/cart" class="nav-link">Cart</a>
+    <a mat-button routerLink="/orders" class="nav-link">Orders</a>
     @if (auth.isApprovedVendor()) {
       <a mat-button routerLink="/vendor" class="nav-link">Vendor</a>
     }

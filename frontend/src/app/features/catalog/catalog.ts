@@ -68,6 +68,15 @@ export class CatalogPage implements OnInit {
           ),
         );
       });
+    this.realtime.stockUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.listings.update((current) =>
+          current.map((listing) =>
+            listing.id === event.listingId ? { ...listing, stock: event.stock } : listing,
+          ),
+        );
+      });
   }
 
   protected applyFilters(): void {

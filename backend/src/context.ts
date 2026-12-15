@@ -11,6 +11,9 @@ import { EngagementService } from './services/engagementService';
 import { ShopService } from './services/shopService';
 import { ListingService } from './services/listingService';
 import { PricingService } from './services/pricingService';
+import { CartService } from './services/cartService';
+import { OrderService } from './services/orderService';
+import { RealtimeBus } from './realtime/realtimeBus';
 
 export interface AppContext {
   config: AppConfig;
@@ -22,6 +25,9 @@ export interface AppContext {
   pricingService: PricingService;
   shopService: ShopService;
   listingService: ListingService;
+  cartService: CartService;
+  orderService: OrderService;
+  realtimeBus: RealtimeBus;
 }
 
 export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
@@ -48,6 +54,15 @@ export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
   const pricingService = new PricingService({ db, engagementService });
   const shopService = new ShopService({ db, storage, pricingService });
   const listingService = new ListingService({ db, storage, pricingService });
+  const realtimeBus = new RealtimeBus();
+  const cartService = new CartService({ db, pricingService });
+  const orderService = new OrderService({
+    db,
+    engagementService,
+    mailService: mail,
+    realtimeBus,
+    deliveryDelaySeconds: config.orderDeliveryDelaySeconds,
+  });
 
   return {
     config,
@@ -59,6 +74,9 @@ export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
     pricingService,
     shopService,
     listingService,
+    cartService,
+    orderService,
+    realtimeBus,
   };
 }
 

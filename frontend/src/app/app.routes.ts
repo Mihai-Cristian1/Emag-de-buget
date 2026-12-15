@@ -53,6 +53,23 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'cart',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/cart/cart').then((component) => component.CartPage),
+  },
+  {
+    path: 'orders',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/orders/orders').then((component) => component.OrdersPage),
+  },
+  {
+    path: 'orders/:id',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/orders/order-detail').then((component) => component.OrderDetailPage),
+  },
+  {
     path: 'vendor',
     canActivate: [approvedVendorGuard],
     loadComponent: () =>

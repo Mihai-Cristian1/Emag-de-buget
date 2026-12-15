@@ -46,11 +46,8 @@ export class EngagementService {
     at: Date = this.now(),
   ): void {
     const iso = at.toISOString();
-    const reset = this.db.transaction(() => {
-      this.luck.resetActiveTime(userId, iso);
-      this.luck.resetPityForListings(userId, purchasedListingIds);
-    });
-    reset();
+    this.luck.resetActiveTime(userId, iso);
+    this.luck.resetPityForListings(userId, purchasedListingIds);
   }
 
   heartbeat(userId: number, at: Date = this.now()): LuckSummary {

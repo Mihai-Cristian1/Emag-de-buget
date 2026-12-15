@@ -3,10 +3,16 @@ import { Observable, Subject } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { AuthService } from '../auth/auth.service';
 import { PriceBreakdown } from '../catalog/catalog.models';
+import { OrderUpdatedEvent } from '../orders/order.models';
 
 export interface PriceUpdatedEvent {
   listingId: number;
   price: PriceBreakdown;
+}
+
+export interface StockUpdatedEvent {
+  listingId: number;
+  stock: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -15,9 +21,15 @@ export class RealtimeService {
   private socket: Socket | null = null;
   private currentToken: string | null = null;
   private readonly priceUpdatedSubject = new Subject<PriceUpdatedEvent>();
+  private readonly stockUpdatedSubject = new Subject<StockUpdatedEvent>();
+  private readonly orderUpdatedSubject = new Subject<OrderUpdatedEvent>();
 
   readonly priceUpdated$: Observable<PriceUpdatedEvent> =
     this.priceUpdatedSubject.asObservable();
+  readonly stockUpdated$: Observable<StockUpdatedEvent> =
+    this.stockUpdatedSubject.asObservable();
+  readonly orderUpdated$: Observable<OrderUpdatedEvent> =
+    this.orderUpdatedSubject.asObservable();
 
   connect(): void {
     const token = this.auth.getToken();
@@ -38,6 +50,12 @@ export class RealtimeService {
     });
     this.socket.on('price:updated', (event: PriceUpdatedEvent) => {
       this.priceUpdatedSubject.next(event);
+    });
+    this.socket.on('stock:updated', (event: StockUpdatedEvent) => {
+      this.stockUpdatedSubject.next(event);
+    });
+    this.socket.on('order:updated', (event: OrderUpdatedEvent) => {
+      this.orderUpdatedSubject.next(event);
     });
   }
 

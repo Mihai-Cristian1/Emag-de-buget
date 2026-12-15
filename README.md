@@ -132,8 +132,8 @@ All variables are optional for local development and documented in `backend/.env
 
 ## Current status
 
-Milestone M4 (personalized pricing engine and live updates) is complete: every listing shows a server-authoritative personalized price (base + 19% tax + randomized margin from -20% to +50%), with luck interpolation from active-time heartbeats, a 10-roll pity system, price history, and 60-second live price refreshes pushed over Socket.IO. Listing pages show the full breakdown, luck meter, pity counter, and recent rolls.
+Milestone M5 (cart, price locks, checkout, orders, real-time updates, email) is complete: customers can add items from multiple shops to a cart with 2-hour locked prices, adjust quantities, remove items, refresh expired locks, check out with mock payment, receive generated mock keys and a confirmation email, and track pending orders that become delivered live over Socket.IO. Stock updates are pushed in real time and orders show a countdown and delivered keys.
 
-Next milestones add the cart with 2-hour price locks, mock checkout/orders with confirmation emails and real-time delivery updates, admin user management/dev mailbox, real-time catalog events, and final polish.
+Next milestones add admin user/account management, vendor order views, the admin dev mailbox UI, real-time catalog events for vendor/admin edits, demo seed data, and final polish.
 
-Backend tests cover health, migrations, storage, mail, auth/roles, heartbeat/luck resets, admin seeding, shop/listing/catalog/admin/media flows, deterministic pricing engine rules, pricing persistence/resets/history, pricing API, and Socket.IO realtime pricing. Frontend tests cover the shell, health card, auth service, route guards, and catalog page with personalized prices.
+Backend tests cover health, migrations, storage, mail, auth/roles, heartbeat/luck resets, admin seeding, shop/listing/catalog/admin/media flows, pricing engine/service/API, Socket.IO realtime price/stock/order events, cart locks, transactional checkout/rollback, email confirmation, order delivery, and dev mailbox APIs. Frontend tests cover the shell, health card, auth service, route guards, catalog pricing, countdown helpers, and cart service.

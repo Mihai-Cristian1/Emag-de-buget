@@ -1,0 +1,94 @@
+<section class="order-page">
+  <a mat-button routerLink="/orders" class="back-link">← Back to orders</a>
+
+  @if (loading()) {
+    <div class="state-panel" aria-live="polite">
+      <mat-spinner diameter="36" aria-label="Loading order"></mat-spinner>
+      <span>Loading order…</span>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="state-panel">
+      <p class="form-error" role="alert">{{ message }}</p>
+      <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else if (order(); as order) {
+    <header class="order-header">
+      <div>
+        <h1>Order #{{ order.id }}</h1>
+        <p class="order-meta">Placed {{ order.paidAt | date: 'medium' }}</p>
+      </div>
+      <span class="status-badge" [class.delivered]="order.status === 'DELIVERED'">
+        {{ order.status }}
+      </span>
+    </header>
+
+    <mat-card appearance="outlined" class="status-card">
+      <mat-card-content>
+        @if (order.status === 'PENDING') {
+          <p class="status-line">
+            Estimated delivery in <strong>{{ remainingLabel(order.deliversAt) }}</strong>
+          </p>
+          <p class="note">This page updates automatically when the order is delivered.</p>
+        } @else if (order.status === 'DELIVERED') {
+          <p class="status-line">
+            Delivered {{ order.deliveredAt | date: 'medium' }}. Your keys are ready below.
+          </p>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="items-card">
+      <mat-card-header>
+        <mat-card-title>Items</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @for (item of order.items; track item.id) {
+          <article class="order-item">
+            <div class="item-head">
+              <strong>{{ item.titleSnapshot }}</strong>
+              <span>{{ item.shopName }} · {{ platformLabels[item.platformSnapshot] }}</span>
+            </div>
+            <p class="item-meta">
+              Quantity {{ item.quantity }} · Unit {{ item.finalPriceCents | money }}
+              (base {{ item.basePriceCents | money }} + tax {{ item.taxCents | money }} + margin
+              {{ item.marginCents | money }}) · Item total {{ item.itemTotalCents | money }}
+            </p>
+            @if (order.status === 'DELIVERED') {
+              <div class="keys">
+                <span class="keys-label">Keys</span>
+                @for (key of item.keys; track key) {
+                  <code>{{ key }}</code>
+                }
+              </div>
+            } @else {
+              <p class="keys-pending">Keys will be revealed when the order is delivered.</p>
+            }
+          </article>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="totals-card">
+      <mat-card-content>
+        <dl class="summary-list">
+          <div>
+            <dt>Subtotal</dt>
+            <dd>{{ order.subtotalCents | money }}</dd>
+          </div>
+          <div>
+            <dt>Tax</dt>
+            <dd>{{ order.taxCents | money }}</dd>
+          </div>
+          <div>
+            <dt>Margin</dt>
+            <dd [class.deal]="order.marginCents < 0">{{ order.marginCents | money }}</dd>
+          </div>
+          <div class="summary-total">
+            <dt>Total</dt>
+            <dd>{{ order.totalCents | money }}</dd>
+          </div>
+        </dl>
+      </mat-card-content>
+    </mat-card>
+  }
+</section>

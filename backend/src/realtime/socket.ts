@@ -2,17 +2,20 @@ import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { PRICING } from '../config/pricing';
 import type { AppContext } from '../context';
+import { OrderScheduler } from '../services/orderScheduler';
 import { PricingScheduler } from '../services/pricingScheduler';
 import type { AuthenticatedUser } from '../types/domain';
 import type { ListingPrice } from '../types/pricing';
 
 export interface RealtimeServerOptions {
   priceRefreshMs?: number;
+  orderPollMs?: number;
 }
 
 export interface RealtimeServer {
   io: Server;
   scheduler: PricingScheduler;
+  orderScheduler: OrderScheduler;
 }
 
 interface SocketSessionData {
@@ -43,6 +46,32 @@ export function createRealtimeServer(
       }
     },
     onError: (error) => console.error('[realtime] price refresh failed', error),
+  });
+
+  const orderScheduler = new OrderScheduler({
+    deliverDueOrders: (at) => context.orderService.deliverDueOrders(at),
+    pollMs: options.orderPollMs ?? 1_000,
+    onError: (error) => console.error('[realtime] order delivery sweep failed', error),
+  });
+
+  context.realtimeBus.onOrderUpdated((payload) => {
+    const event = {
+      orderId: payload.orderId,
+      status: payload.status,
+      deliversAt: payload.deliversAt,
+      deliveredAt: payload.deliveredAt,
+    };
+    io.to(`user:${payload.userId}`).emit('order:updated', event);
+    for (const shopId of payload.shopIds) {
+      io.to(`vendor:${shopId}`).emit('order:updated', event);
+    }
+  });
+
+  context.realtimeBus.onStockUpdated((payload) => {
+    io.to('catalog').emit('stock:updated', {
+      listingId: payload.listingId,
+      stock: payload.stock,
+    });
   });
 
   io.use((socket, next) => {
@@ -86,5 +115,5 @@ export function createRealtimeServer(
     });
   });
 
-  return { io, scheduler };
+  return { io, scheduler, orderScheduler };
 }

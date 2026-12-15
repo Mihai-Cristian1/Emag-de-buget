@@ -66,20 +66,25 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 │           ├── core/auth/*.spec.ts        (auth service + guards tests)
 │           ├── core/catalog/catalog.models.ts  (Platform, Shop, Listing, PricedListing, CatalogListing, PriceBreakdown, PriceRoll, AdminShop, payloads)
 │           ├── core/catalog/catalog.service.ts (getShops/getShop/getListings/getListing/getPriceHistory)
-│           ├── core/realtime/realtime.service.ts (Socket.IO client, priceUpdated$ Subject, connect/disconnect by auth token)
+│           ├── core/realtime/realtime.service.ts (Socket.IO client; priceUpdated$/stockUpdated$/orderUpdated$ Subjects; auth token lifecycle)
 │           ├── core/engagement/engagement.service.ts (15s visible-tab heartbeat, luck signal)
+│           ├── core/cart/cart.models.ts + cart.service.ts (CartView/CartItem + cart CRUD/refresh API mapping)
+│           ├── core/orders/order.models.ts + orders.service.ts (Order/OrderItem/OrderUpdatedEvent + checkout/list/detail)
 │           ├── core/vendor/vendor.service.ts   (shop/listings CRUD, logo/cover multipart upload)
 │           ├── core/admin/admin.service.ts     (admin shops list/update/delete)
 │           ├── shared/money.pipe.ts       (MoneyPipe EUR cents formatting)
+│           ├── shared/countdown.ts        (formatRemaining/isPast helpers for locks and delivery timers)
 │           ├── shared/listing-card/       (ListingCard: cover, final personalized price, base/margin, shop link)
 │           └── features/
 │               ├── home/                  (health status card)
 │               ├── auth/login/            (LoginPage reactive form)
 │               ├── auth/register/         (RegisterPage reactive form + customer/vendor role)
 │               ├── auth/pending-approval/ (PendingApprovalPage with status refresh/logout)
-│               ├── catalog/               (CatalogPage filters + live-updating priced listing grid + spec)
-│               ├── shop-detail/           (ShopDetailPage header + live-updating priced listings)
-│               ├── listing-detail/        (ListingDetailPage price breakdown/luck meter/pity/recent rolls; live price updates)
+│               ├── catalog/               (CatalogPage filters + live priced/stock listing grid + spec)
+│               ├── shop-detail/           (ShopDetailPage header + live priced/stock listings)
+│               ├── listing-detail/        (ListingDetailPage price/luck/pity/history + add-to-cart + live price/stock)
+│               ├── cart/                  (CartPage 2h lock countdown, refresh expired, quantities, totals, mock checkout)
+│               ├── orders/                (OrdersPage history with live countdowns; OrderDetailPage live status + revealed keys)
 │               ├── vendor/                (VendorDashboardPage shop/logo + listing/cover CRUD)
 │               └── admin/admin-shops.ts   (AdminShopsPage table edit/hide/delete shops)
 └── backend/                               (Express 5 + TS + SQLite, Vitest, ESLint)
@@ -106,11 +111,16 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── repositories/shopRepository.ts (shops CRUD, active list, admin list with owner, dynamic update)
     │   ├── repositories/listingRepository.ts (listings CRUD, catalog active filters, cover URLs by shop, listActiveBasePrices)
     │   ├── repositories/priceRepository.ts (user_prices upsert/find, price_rolls insert/list + prune 100)
+    │   ├── repositories/cartRepository.ts (cart joined listing/shop queries, CRUD rows, snapshot lock update)
+    │   ├── repositories/orderRepository.ts (orders/items/keys create/read, due pending, mark delivered, decrement stock)
     │   ├── services/authService.ts        (register/login/me/authenticateToken, zod validation, JWT)
     │   ├── services/engagementService.ts  (touchAccess, heartbeat credit cap, 5-day reset, resetAfterPurchase)
     │   ├── services/pricingEngine.ts      (pure PricingEngine: luck, weighted margin tiers, forced pity, computePrice, roll)
     │   ├── services/pricingService.ts     (ensure/get/roll prices, history, base-price change re-roll, resets)
     │   ├── services/pricingScheduler.ts   (per-user 60s interval refcounted by socket connections)
+    │   ├── services/cartService.ts        (cart view/totals, lock snapshots, expiry, refresh, stock/ownership checks)
+    │   ├── services/orderService.ts       (atomic checkout transaction, keys, email, resets, due delivery emitter)
+    │   ├── services/orderScheduler.ts     (1s poll + startup sweep for due PENDING orders)
     │   ├── services/shopService.ts        (vendor/admin shop CRUD + logo upload + cleanup + priced shop detail)
     │   ├── services/listingService.ts     (vendor listing CRUD + cover upload + priced catalog/detail/history/ownership)
     │   ├── routes/authRoutes.ts           (/api/auth/register, login, me)
@@ -118,19 +128,27 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── routes/catalogRoutes.ts        (/api/shops, /api/shops/:id, /api/listings, /api/listings/:id, /:id/price-history)
     │   ├── routes/vendorRoutes.ts         (/api/vendor/shop, /shop/logo, /listings, /listings/:id, /cover)
     │   ├── routes/adminRoutes.ts          (/api/admin/shops GET/PATCH/DELETE)
-    │   ├── realtime/socket.ts             (Socket.IO JWT handshake, rooms, scheduler, emits price:updated)
+    │   ├── routes/cartRoutes.ts           (/api/cart GET, /items POST, /items/:id PATCH/DELETE, /items/:id/refresh POST)
+    │   ├── routes/orderRoutes.ts          (/api/orders/checkout POST, /api/orders GET, /api/orders/:id GET)
+    │   ├── routes/devRoutes.ts            (/api/dev/mailbox GET + /:id GET, admin-only, ENABLE_DEV_MAILBOX gate)
+    │   ├── realtime/socket.ts             (Socket.IO JWT handshake, rooms, pricing/order schedulers, bus->events)
+    │   ├── realtime/realtimeBus.ts        (typed pub/sub: order updated, stock updated)
     │   ├── types/domain.ts                (Role, ApprovalStatus, UserDTO, LuckSummary, Shop, Listing, PricedListing, CatalogListing...)
     │   ├── types/pricing.ts               (PriceBreakdown, PriceRollRecord, ListingPrice)
+    │   ├── types/cart.ts                  (CartView, CartItemDTO, CartListingSummary, CartTotals)
+    │   ├── types/order.ts                 (OrderDTO, OrderItemDTO, OrderStatus)
     │   ├── types/express.d.ts             (Request.user augmentation)
     │   ├── utils/luck.ts                  (computeLuckFactor)
+    │   ├── utils/keys.ts                  (generateMockKey XXXX-XXXX-XXXX-XXXX)
     │   ├── utils/request.ts               (requireUser, parsePositiveId)
     │   ├── validation/auth.ts             (registerSchema, loginSchema)
     │   ├── validation/catalog.ts          (shop/listing create/update schemas, catalog query, PLATFORM_VALUES)
+    │   ├── validation/cart.ts             (addCartItemSchema, updateCartItemSchema)
     │   ├── validation/parse.ts            (parseInput helper)
-    │   ├── context.ts                     (AppContext with services, createContext, closeContext)
-    │   ├── app.ts                         (Express app, CORS, /uploads static, health, auth/engagement/vendor/admin/catalog routes, errors)
-    │   └── server.ts                      (http + socket listen, graceful shutdown + scheduler.stopAll)
-    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, catalog, pricing-engine, pricing-service, pricing-api, realtime)
+    │   ├── context.ts                     (AppContext with services + realtimeBus, createContext, closeContext)
+    │   ├── app.ts                         (Express app, CORS, /uploads static, health, auth/engagement/vendor/admin/cart/orders/dev/catalog routes, errors)
+    │   └── server.ts                      (http + socket listen, orderScheduler start, graceful shutdown stops schedulers)
+    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, catalog, pricing-engine, pricing-service, pricing-api, realtime, orders)
 ```
 
 ### Planned additions (M2+)
@@ -336,38 +354,46 @@ interface MailService {
 // Templates planned: welcome, vendor_pending, order_confirmation (includes breakdown + mock keys)
 ```
 
-## 8. Cart/order contracts (M5)
+## 8. Cart/order contracts (implemented M5)
 
 ```ts
 class CartService {
-  getCart(userId): CartView; // items joined with listing/shop + expired flag + totals
-  addItem(userId, listingId, quantity): CartItem; // snapshot current user price, lockedUntil = now + 2h
-  updateQuantity(userId, itemId, quantity): CartItem;
-  removeItem(userId, itemId): void;
-  refreshLock(userId, itemId): CartItem; // re-snapshot current price + new 2h lock
+  getCart(userId, at?): CartView;             // joined listing/shop, expired flag, line totals, cart totals
+  addItem(userId, rawInput, at?): CartView;   // snapshot current personalized price, lockedUntil = now + 2h; existing lock preserved if unexpired, refreshed if expired
+  updateQuantity(userId, itemId, rawInput, at?): CartView; // preserves lock; stock/availability check
+  removeItem(userId, itemId, at?): CartView;
+  refreshItem(userId, itemId, at?): CartView; // re-snapshot current price + new 2h lock
 }
 
 class OrderService {
-  checkout(userId): OrderDetail; // SQLite transaction; validates locks/stock/active; decrement stock;
-                                 // create order + items + unique keys; clear cart; reset pricing state;
-                                 // send email; schedule delivery; returns order
-  transitionDueOrders(now?: Date): OrderDTO[]; // PENDING with deliversAt <= now -> DELIVERED + emit
-  listForUser(userId): OrderDTO[];
-  getForUser(userId, orderId): OrderDetail; // includes keys
+  checkout(userId): Promise<OrderDTO>; // SQLite transaction validates locks/active/stock; decrements stock;
+                                       // inserts order PENDING (deliversAt=now+delay), items, unique keys;
+                                       // clears cart; resets luck + purchased pity; then sends confirmation email + emits stock:updated
+  deliverDueOrders(at?): OrderDTO[];   // PENDING with deliversAt <= at -> DELIVERED; emits order:updated via bus
+  listUserOrders(userId): OrderDTO[];
+  getUserOrder(userId, orderId): OrderDTO; // own only (404 otherwise)
+}
+
+class OrderScheduler {
+  start(): void;  // immediate sweep + setInterval (default poll 1000ms); started in server.ts
+  stop(): void; sweep(): void;
 }
 ```
 
 Order lifecycle:
 
 ```text
-[cart] --checkout (mock payment)--> PENDING (paidAt=now, deliversAt=now+60s)
-PENDING --deliversAt reached (timer/sweep)--> DELIVERED (deliveredAt=now)
+[cart] --checkout (mock payment, atomic)--> PENDING (paidAt=now, deliversAt=now + ORDER_DELIVERY_DELAY_SECONDS)
+PENDING --OrderScheduler sweep at deliversAt--> DELIVERED (deliveredAt=now)
 CANCELLED reserved (not in core flow)
 ```
 
-Real-time events (all via Socket.IO):
+API responses: cart endpoints return `{ cart: CartView }`; checkout `201 { order }`; list `{ orders }`; detail `{ order }`; dev mailbox `{ emails }` / `{ email }`.
+
+Real-time events (Socket.IO):
 - Implemented M4: JWT handshake (`auth.token`; rejects missing/invalid with `UNAUTHORIZED`); joins `user:{id}`, `catalog`, plus `admin` for admins and `vendor:{shopId}` for approved vendors; `price:updated` `{listingId, price}` emitted to user room on each 60s scheduler tick (configurable `priceRefreshMs` for tests).
-- Planned M5/M6: `stock:updated`, `listing:updated`, `shop:updated` → `catalog` room; `order:updated` → user room + affected vendor shop rooms; `user:updated` → user/admin rooms.
+- Implemented M5: `stock:updated {listingId, stock}` to `catalog` room on checkout; `order:updated {orderId, status, deliversAt, deliveredAt}` to user room + affected vendor rooms on delivery (via `RealtimeBus`).
+- Planned M6: `listing:updated`, `shop:updated`, `user:updated` and catalog events for vendor/admin edits; client-side resync/listeners.
 
 ## 9. Frontend mental map (planned)
 
@@ -375,8 +401,10 @@ Real-time events (all via Socket.IO):
 - `core/api`: typed DTO interfaces mirroring API/Ekl events; `authInterceptor`; error normalization.
 - `core/realtime/RealtimeService`: wraps Socket.IO client, attaches JWT in `auth.token`, exposes event streams; components/feature services subscribe and refresh data on events/reconnect.
 - `core/engagement/EngagementService`: heartbeat interval 15s only while authenticated and `document.visibilityState === 'visible'`.
-- Guards: `authGuard`, `roleGuard(role)`, `vendorApprovedGuard`, `guestGuard`; lazy-loaded feature routes.
-- Route map: `/login`, `/register`, `/pending-approval`, `/catalog`, `/shops/:id`, `/listings/:id`, `/cart`, `/orders`, `/orders/:id`, `/vendor`, `/admin/users`, `/admin/shops`, `/dev-mailbox`.
+- Guards: `authGuard`, `guestGuard`, `pendingApprovalGuard`, `roleGuard(...roles)`, `approvedVendorGuard`; lazy-loaded feature routes.
+- Route map (current): `/`, `/login`, `/register`, `/pending-approval`, `/catalog`, `/shops/:id`, `/listings/:id`, `/cart`, `/orders`, `/orders/:id`, `/vendor`, `/admin/shops`. Planned M6: `/admin/users`, `/dev-mailbox`.
+- Services: `CartService` (cart CRUD/refresh), `OrdersService` (checkout/getOrders/getOrder), `RealtimeService` streams `priceUpdated$`, `stockUpdated$`, `orderUpdated$`; `EngagementService` heartbeat; `AuthService` session.
+- Pages: listing detail adds to cart and reveals keys in order detail once delivered; cart counts down locks locally every second and disables checkout when any lock expired; orders list/detail subscribe to `orderUpdated$`.
 
 Component boundary pattern: page/smart component loads data via feature service, subscribes to realtime, passes data to presentational Material components; never computes prices locally.
 
@@ -404,16 +432,20 @@ Angular RealtimeService -> updates listing price signal -> price breakdown UI re
 Heartbeat (15s visible tab) -> POST /api/engagement/heartbeat -> luck grows up to 60 min
 ```
 
-### Add to cart → checkout → delivery
+### Add to cart → checkout → delivery (implemented M5)
 ```text
 Customer clicks Add to cart -> POST /api/cart/items {listingId, quantity}
-  -> CartService snapshots current user price; lockedUntil = now+2h
+  -> CartService snapshots current user price from PricingService; lockedUntil = now+2h
+  -> Existing unexpired item updates quantity preserving lock; expired item refreshes snapshot
 Checkout -> POST /api/orders/checkout
-  -> BEGIN transaction: revalidate locks/active/stock; decrement stock; insert order(PENDING, deliversAt=now+60s)
-     + items + unique mock keys; delete cart items; reset luck active time + purchased pity; COMMIT
-  -> MailService.send(order_confirmation with keys)
-  -> OrderScheduler schedules transition at deliversAt -> emits order:updated(DELIVERED)
-  -> Angular order page updates countdown/status; dev mailbox shows email
+  -> BEGIN transaction: revalidate locks/active/stock; decrement stock per listing;
+     insert order(PENDING, deliversAt=now+delay) + items + unique mock keys; delete cart items;
+     reset luck active time + purchased listings' pity; COMMIT
+  -> MailService.send(order_confirmation with breakdown+keys) + outbox .eml
+  -> RealtimeBus stock:updated -> socket catalog room
+OrderScheduler sweep (1s poll, startup sweep) -> OrderService.deliverDueOrders
+  -> mark PENDING due orders DELIVERED + deliveredAt; RealtimeBus order:updated -> user + vendor rooms
+  -> Angular orders pages update countdown/status; keys revealed on delivery
 Failure (expired lock/out of stock/inactive) -> ROLLBACK, 409 error, no partial changes
 ```
 

@@ -1,11 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { getApiErrorMessage } from '../../core/api/api-error';
+import { CartService } from '../../core/cart/cart.service';
 import {
   CatalogListing,
   PLATFORM_LABELS,
@@ -19,9 +23,12 @@ import { MoneyPipe } from '../../shared/money.pipe';
   selector: 'app-listing-detail',
   imports: [
     DatePipe,
+    ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    MatFormFieldModule,
+    MatInputModule,
     MatProgressSpinnerModule,
     MoneyPipe,
   ],
@@ -31,8 +38,10 @@ import { MoneyPipe } from '../../shared/money.pipe';
 export class ListingDetailPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly catalogService = inject(CatalogService);
+  private readonly cartService = inject(CartService);
   private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly platformLabels = PLATFORM_LABELS;
   protected readonly pityThreshold = 10;
@@ -40,6 +49,13 @@ export class ListingDetailPage implements OnInit {
   protected readonly recentRolls = signal<PriceRoll[]>([]);
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly quantityControl = this.formBuilder.control(1, [
+    Validators.required,
+    Validators.min(1),
+  ]);
+  protected readonly adding = signal(false);
+  protected readonly cartMessage = signal<string | null>(null);
+  protected readonly cartError = signal<string | null>(null);
 
   private listingId: number | null = null;
 
@@ -63,10 +79,49 @@ export class ListingDetailPage implements OnInit {
         this.listing.set({ ...current, price: event.price });
         this.loadListing(true);
       });
+    this.realtime.stockUpdated$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.listing.update((current) =>
+          current && current.id === event.listingId
+            ? { ...current, stock: event.stock }
+            : current,
+        );
+      });
   }
 
   protected reload(): void {
     this.loadListing();
+  }
+
+  protected addToCart(): void {
+    const listing = this.listing();
+    if (!listing || this.adding()) {
+      return;
+    }
+    const quantity = this.quantityControl.value;
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      this.cartError.set('Choose a valid quantity.');
+      return;
+    }
+    if (quantity > listing.stock) {
+      this.cartError.set('Quantity exceeds available stock.');
+      return;
+    }
+
+    this.adding.set(true);
+    this.cartMessage.set(null);
+    this.cartError.set(null);
+    this.cartService.addItem(listing.id, quantity).subscribe({
+      next: () => {
+        this.adding.set(false);
+        this.cartMessage.set('Added to your cart.');
+      },
+      error: (error: unknown) => {
+        this.adding.set(false);
+        this.cartError.set(getApiErrorMessage(error, 'Unable to add this item to your cart.'));
+      },
+    });
   }
 
   protected marginLabel(rate: number): string {

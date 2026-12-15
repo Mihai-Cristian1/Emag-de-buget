@@ -1,0 +1,54 @@
+<section class="orders-page">
+  <header class="page-header">
+    <h1>Your orders</h1>
+    <p>Track pending deliveries and review past orders.</p>
+  </header>
+
+  @if (loading()) {
+    <div class="state-panel" aria-live="polite">
+      <mat-spinner diameter="36" aria-label="Loading orders"></mat-spinner>
+      <span>Loading orders…</span>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="state-panel">
+      <p class="form-error" role="alert">{{ message }}</p>
+      <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else if (orders().length === 0) {
+    <div class="state-panel">
+      <p>You have not placed any orders yet.</p>
+      <a mat-flat-button routerLink="/catalog">Browse catalog</a>
+    </div>
+  } @else {
+    <div class="orders-list">
+      @for (order of orders(); track order.id) {
+        <mat-card appearance="outlined" class="order-card">
+          <mat-card-content class="order-row">
+            <div class="order-main">
+              <a [routerLink]="['/orders', order.id]"><strong>Order #{{ order.id }}</strong></a>
+              <p class="order-meta">
+                Placed {{ order.paidAt | date: 'medium' }} · {{ order.items.length }} item(s)
+              </p>
+            </div>
+
+            <div class="order-status">
+              <span class="status-badge" [class.delivered]="order.status === 'DELIVERED'">
+                {{ order.status }}
+              </span>
+              @if (order.status === 'PENDING') {
+                <span class="order-timer">Delivery in {{ remainingLabel(order.deliversAt) }}</span>
+              } @else if (order.status === 'DELIVERED' && order.deliveredAt) {
+                <span class="order-timer">Delivered {{ order.deliveredAt | date: 'short' }}</span>
+              }
+            </div>
+
+            <div class="order-actions">
+              <strong>{{ order.totalCents | money }}</strong>
+              <a mat-button [routerLink]="['/orders', order.id]">Details</a>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      }
+    </div>
+  }
+</section>
