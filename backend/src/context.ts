@@ -8,6 +8,8 @@ import { OutboxMailService } from './mail/OutboxMailService';
 import type { MailService } from './mail/MailService';
 import { AuthService } from './services/authService';
 import { EngagementService } from './services/engagementService';
+import { ShopService } from './services/shopService';
+import { ListingService } from './services/listingService';
 
 export interface AppContext {
   config: AppConfig;
@@ -16,6 +18,8 @@ export interface AppContext {
   mail: MailService;
   authService: AuthService;
   engagementService: EngagementService;
+  shopService: ShopService;
+  listingService: ListingService;
 }
 
 export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
@@ -39,8 +43,19 @@ export function createContext(overrides: Partial<AppConfig> = {}): AppContext {
     bcryptRounds: config.nodeEnv === 'test' ? 4 : 10,
   });
   const engagementService = new EngagementService({ db });
+  const shopService = new ShopService({ db, storage });
+  const listingService = new ListingService({ db, storage });
 
-  return { config, db, storage, mail, authService, engagementService };
+  return {
+    config,
+    db,
+    storage,
+    mail,
+    authService,
+    engagementService,
+    shopService,
+    listingService,
+  };
 }
 
 export function closeContext(context: AppContext): void {

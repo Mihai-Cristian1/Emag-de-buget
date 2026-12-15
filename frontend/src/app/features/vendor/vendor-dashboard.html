@@ -1,0 +1,214 @@
+<section class="vendor-page">
+  <header class="page-header">
+    <h1>Vendor dashboard</h1>
+    <p>Manage your shop, image assets, and game-key listings.</p>
+  </header>
+
+  <mat-card appearance="outlined" class="section-card">
+    <mat-card-header>
+      <mat-card-title>{{ shop() ? 'Your shop' : 'Create your shop' }}</mat-card-title>
+      <mat-card-subtitle>One shop per vendor account.</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (shopLoading()) {
+        <div class="inline-state"><mat-spinner diameter="28"></mat-spinner><span>Loading shop…</span></div>
+      } @else if (shopError(); as message) {
+        <div class="inline-state">
+          <p class="form-error" role="alert">{{ message }}</p>
+          <button mat-stroked-button type="button" (click)="reloadShop()">Retry</button>
+        </div>
+      } @else {
+        @if (shop(); as shop) {
+          <div class="shop-preview">
+            @if (shop.logoUrl) {
+              <img class="shop-logo" [src]="shop.logoUrl" [alt]="shop.name + ' logo'" />
+            } @else {
+              <div class="shop-logo placeholder" aria-hidden="true">{{ shop.name.charAt(0) }}</div>
+            }
+            <div class="shop-preview-text">
+              <strong>{{ shop.name }}</strong>
+              <p>{{ shop.description || 'No shop description yet.' }}</p>
+              <span class="badge" [class.badge-muted]="!shop.isActive">
+                {{ shop.isActive ? 'Visible in catalog' : 'Hidden from catalog' }}
+              </span>
+            </div>
+          </div>
+          <div class="upload-row">
+            <label class="upload-label">
+              {{ logoUploading() ? 'Uploading logo…' : 'Upload shop logo' }}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                [disabled]="logoUploading()"
+                (change)="onLogoSelected($event)"
+              />
+            </label>
+            <span class="upload-hint">JPEG, PNG, or WebP, max 2 MB.</span>
+          </div>
+          @if (logoError(); as message) {
+            <p class="form-error" role="alert">{{ message }}</p>
+          }
+        }
+
+        <form [formGroup]="shopForm" (ngSubmit)="saveShop()" class="shop-form" novalidate>
+          <mat-form-field appearance="outline">
+            <mat-label>Shop name</mat-label>
+            <input matInput formControlName="name" />
+            @if (shopForm.controls.name.touched && shopForm.controls.name.invalid) {
+              <mat-error>Shop name must be 2–80 characters.</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Description</mat-label>
+            <textarea matInput formControlName="description" rows="3"></textarea>
+            @if (shopForm.controls.description.touched && shopForm.controls.description.invalid) {
+              <mat-error>Description must be at most 500 characters.</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-checkbox formControlName="isActive">Visible in catalog</mat-checkbox>
+
+          <div class="form-actions">
+            <button mat-flat-button type="submit" [disabled]="shopSaving()">
+              {{ shopSaving() ? 'Saving…' : shop() ? 'Save shop' : 'Create shop' }}
+            </button>
+          </div>
+        </form>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="section-card">
+    <mat-card-header>
+      <mat-card-title>Listings</mat-card-title>
+      <mat-card-subtitle>Set base prices in EUR, stock, and cover images.</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (shop()) {
+        <form [formGroup]="listingForm" (ngSubmit)="submitListing()" class="listing-form" novalidate>
+          <h2>{{ editingListingId() ? 'Edit listing' : 'Add a listing' }}</h2>
+
+          <div class="form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Game title</mat-label>
+              <input matInput formControlName="title" />
+              @if (listingForm.controls.title.touched && listingForm.controls.title.invalid) {
+                <mat-error>Title must be 2–120 characters.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Platform</mat-label>
+              <mat-select formControlName="platform">
+                @for (platform of platforms; track platform) {
+                  <mat-option [value]="platform">{{ platformLabels[platform] }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Base price (EUR)</mat-label>
+              <input matInput type="number" formControlName="basePriceEuro" min="0.01" step="0.01" />
+              @if (
+                listingForm.controls.basePriceEuro.touched &&
+                listingForm.controls.basePriceEuro.invalid
+              ) {
+                <mat-error>Enter a positive price.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Stock</mat-label>
+              <input matInput type="number" formControlName="stock" min="0" step="1" />
+              @if (listingForm.controls.stock.touched && listingForm.controls.stock.invalid) {
+                <mat-error>Stock must be zero or more.</mat-error>
+              }
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Description</mat-label>
+            <textarea matInput formControlName="description" rows="3"></textarea>
+          </mat-form-field>
+
+          <mat-checkbox formControlName="isActive">Visible in catalog</mat-checkbox>
+
+          @if (listingFormError(); as message) {
+            <p class="form-error" role="alert">{{ message }}</p>
+          }
+
+          <div class="form-actions">
+            <button mat-flat-button type="submit" [disabled]="listingSaving()">
+              {{ listingSaving() ? 'Saving…' : editingListingId() ? 'Save changes' : 'Add listing' }}
+            </button>
+            @if (editingListingId()) {
+              <button mat-stroked-button type="button" (click)="startCreateListing()">Cancel</button>
+            }
+          </div>
+        </form>
+      } @else {
+        <p class="hint">Create your shop above before adding listings.</p>
+      }
+
+      <div class="listings-header">
+        <h2>Your listings ({{ listings().length }})</h2>
+        <button mat-stroked-button type="button" (click)="reloadListings()">Refresh</button>
+      </div>
+
+      @if (coverError(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+
+      @if (listingsLoading()) {
+        <div class="inline-state"><mat-spinner diameter="28"></mat-spinner><span>Loading listings…</span></div>
+      } @else if (listingsError(); as message) {
+        <div class="inline-state">
+          <p class="form-error" role="alert">{{ message }}</p>
+          <button mat-stroked-button type="button" (click)="reloadListings()">Retry</button>
+        </div>
+      } @else if (listings().length === 0) {
+        <p class="hint">No listings yet. Add your first game key above.</p>
+      } @else {
+        <div class="vendor-listings">
+          @for (listing of listings(); track listing.id) {
+            <article class="vendor-listing">
+              @if (listing.coverImageUrl) {
+                <img class="listing-cover" [src]="listing.coverImageUrl" [alt]="listing.title + ' cover'" />
+              } @else {
+                <div class="listing-cover placeholder">{{ platformLabels[listing.platform] }}</div>
+              }
+              <div class="listing-info">
+                <div class="listing-title-row">
+                  <strong>{{ listing.title }}</strong>
+                  <span class="badge" [class.badge-muted]="!listing.isActive">
+                    {{ listing.isActive ? 'Active' : 'Hidden' }}
+                  </span>
+                </div>
+                <p class="listing-meta">
+                  {{ platformLabels[listing.platform] }} · Base {{ listing.basePriceCents | money }} ·
+                  {{ listing.stock }} in stock
+                </p>
+                <div class="listing-actions">
+                  <button mat-stroked-button type="button" (click)="startEditListing(listing)">Edit</button>
+                  <button mat-stroked-button type="button" (click)="deleteListing(listing)">Delete</button>
+                  <label class="upload-label small">
+                    {{ coverUploadingId() === listing.id ? 'Uploading cover…' : 'Upload cover' }}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      [disabled]="coverUploadingId() !== null"
+                      (change)="onCoverSelected($event, listing)"
+                    />
+                  </label>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
+</section>

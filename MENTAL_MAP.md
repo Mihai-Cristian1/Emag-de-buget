@@ -64,12 +64,22 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
 │           ├── core/auth/auth.interceptor.ts (Bearer JWT on /api/*)
 │           ├── core/auth/auth.guards.ts   (authGuard, guestGuard, pendingApprovalGuard, roleGuard, approvedVendorGuard, landingUrlFor)
 │           ├── core/auth/*.spec.ts        (auth service + guards tests)
+│           ├── core/catalog/catalog.models.ts  (Platform, Shop, Listing, CatalogListing, AdminShop, payloads)
+│           ├── core/catalog/catalog.service.ts (getShops/getShop/getListings/getListing)
+│           ├── core/vendor/vendor.service.ts   (shop/listings CRUD, logo/cover multipart upload)
+│           ├── core/admin/admin.service.ts     (admin shops list/update/delete)
+│           ├── shared/money.pipe.ts       (MoneyPipe EUR cents formatting)
+│           ├── shared/listing-card/       (ListingCard shared card with cover/base price/shop link)
 │           └── features/
 │               ├── home/                  (health status card)
 │               ├── auth/login/            (LoginPage reactive form)
 │               ├── auth/register/         (RegisterPage reactive form + customer/vendor role)
 │               ├── auth/pending-approval/ (PendingApprovalPage with status refresh/logout)
-│               └── catalog/catalog.ts     (placeholder page until M3)
+│               ├── catalog/               (CatalogPage search/platform/shop filters + listing grid + spec)
+│               ├── shop-detail/           (ShopDetailPage header + active listings)
+│               ├── listing-detail/        (ListingDetailPage base price/stock/description; personalized price M4)
+│               ├── vendor/                (VendorDashboardPage shop/logo + listing/cover CRUD)
+│               └── admin/admin-shops.ts   (AdminShopsPage table edit/hide/delete shops)
 └── backend/                               (Express 5 + TS + SQLite, Vitest, ESLint)
     ├── package.json / tsconfig*.json / vitest.config.mts / eslint.config.mjs
     ├── .env.example                       (env incl. seed admin vars)
@@ -81,8 +91,9 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── db/migrate.ts                  (runMigrations + schema_migrations)
     │   ├── db/seed.ts                     (seedAdmin, defaults admin/Admin123!, runnable via npm run seed)
     │   ├── middlewares/auth.ts            (createRequireAuth, requireRole, requireApprovedVendor)
-    │   ├── middlewares/errorHandler.ts    (AppError, notFoundHandler, errorHandler)
+    │   ├── middlewares/errorHandler.ts    (AppError, StorageError mapping, notFoundHandler, errorHandler)
     │   ├── middlewares/validate.ts        (validateBody zod middleware for future routes)
+    │   ├── middlewares/upload.ts          (createImageUpload multer memory + MIME/size/error mapping)
     │   ├── storage/StorageService.ts      (interfaces + MIME/size constants)
     │   ├── storage/LocalStorageAdapter.ts (local save/delete + traversal guard)
     │   ├── mail/MailService.ts            (interfaces + MailError)
@@ -90,19 +101,29 @@ Living mental map of architecture, structure, data, and key contracts. Update wh
     │   ├── mail/templates.ts              (welcome, vendor_pending builders + HTML escaping)
     │   ├── repositories/userRepository.ts (UserRow/UserRecord mapping, lookups, create)
     │   ├── repositories/luckRepository.ts (user_luck CRUD, touchAccess, inactivity reset + pity reset)
+    │   ├── repositories/shopRepository.ts (shops CRUD, active list, admin list with owner, dynamic update)
+    │   ├── repositories/listingRepository.ts (listings CRUD, catalog active filters, cover URLs by shop)
     │   ├── services/authService.ts        (register/login/me/authenticateToken, zod validation, JWT)
     │   ├── services/engagementService.ts  (touchAccess, heartbeat credit cap, 5-day reset)
+    │   ├── services/shopService.ts        (vendor/admin shop CRUD + logo upload + cleanup)
+    │   ├── services/listingService.ts     (vendor listing CRUD + cover upload + catalog queries/ownership)
     │   ├── routes/authRoutes.ts           (/api/auth/register, login, me)
     │   ├── routes/engagementRoutes.ts     (/api/engagement/heartbeat)
+    │   ├── routes/catalogRoutes.ts        (/api/shops, /api/shops/:id, /api/listings, /api/listings/:id)
+    │   ├── routes/vendorRoutes.ts         (/api/vendor/shop, /shop/logo, /listings, /listings/:id, /cover)
+    │   ├── routes/adminRoutes.ts          (/api/admin/shops GET/PATCH/DELETE)
     │   ├── realtime/socket.ts             (Socket.IO server bootstrap, CORS)
-    │   ├── types/domain.ts                (Role, ApprovalStatus, UserDTO, LuckSummary)
+    │   ├── types/domain.ts                (Role, ApprovalStatus, UserDTO, LuckSummary, Shop, Listing, CatalogListing...)
     │   ├── types/express.d.ts             (Request.user augmentation)
     │   ├── utils/luck.ts                  (computeLuckFactor)
+    │   ├── utils/request.ts               (requireUser, parsePositiveId)
     │   ├── validation/auth.ts             (registerSchema, loginSchema)
+    │   ├── validation/catalog.ts          (shop/listing create/update schemas, catalog query, PLATFORM_VALUES)
+    │   ├── validation/parse.ts            (parseInput helper)
     │   ├── context.ts                     (AppContext with services, createContext, closeContext)
-    │   ├── app.ts                         (Express app, CORS, /uploads static, health, auth/engagement routes, errors)
+    │   ├── app.ts                         (Express app, CORS, /uploads static, health, auth/engagement/vendor/admin/catalog routes, errors)
     │   └── server.ts                      (http + socket listen, graceful shutdown)
-    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed)
+    └── tests/                             (health, migrations, storage, mail, pricing-config, auth, engagement, seed, catalog)
 ```
 
 ### Planned additions (M2+)
@@ -384,13 +405,23 @@ Checkout -> POST /api/orders/checkout
 Failure (expired lock/out of stock/inactive) -> ROLLBACK, 409 error, no partial changes
 ```
 
-### Vendor image upload
+### Vendor image upload (implemented M3; realtime emission deferred to M6)
 ```text
 Vendor form file -> multipart POST /api/vendor/shop/logo or /listings/:id/cover
-  -> multer memory/disk limits + MIME/size validation
+  -> multer memory storage + MIME/size validation (JPEG/PNG/WebP, ≤2MB) + error mapping
   -> StorageService.saveImage -> LocalStorageAdapter writes uploads/<folder>/<random>.<ext>
-  -> repository updates logo_url/cover_image_url, deletes old file
-  -> RealtimeService emits shop:updated/listing:updated to catalog room
+  -> repository updates logo_url/cover_image_url, best-effort deletes old file
+  -> static GET /uploads/<folder>/<file> serves image
+  -> [M6] RealtimeService emits shop:updated/listing:updated to catalog room
+```
+
+### Catalog queries (implemented M3)
+```text
+GET /api/shops -> active shops sorted by name
+GET /api/shops/:id -> active shop + its active listings (404 if inactive/missing)
+GET /api/listings?search=&platform=&shopId= -> active listings in active shops with shop summary
+GET /api/listings/:id -> active listing in active shop with shop summary
+(Vendor/admin mutations currently do not emit socket events; M4 adds personalized price fields + M6 catalog realtime.)
 ```
 
 ## 11. Design patterns used (for Q&A / mental model)

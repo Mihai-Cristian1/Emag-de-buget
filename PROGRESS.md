@@ -5,11 +5,11 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 ## Snapshot
 
 - **Last updated:** 2026-12-15
-- **Current phase:** M2 complete → ready to start **M3 — Shops, catalog, media storage**
-- **Overall state:** Auth/roles/approval end-to-end: backend register/login/me, JWT + bcryptjs, role/approval middleware, seeded admin, heartbeat/luck accumulation, registration emails; Angular login/register/pending-approval pages, auth service/interceptor/guards, auth-aware toolbar, catalog placeholder. Catalog/vendor features start in M3.
+- **Current phase:** M3 complete → ready to start **M4 — Personalized pricing engine and live updates**
+- **Overall state:** Vendor shop/listing management with local image uploads; authenticated catalog with search/platform/shop filters; shop and listing detail pages; admin shop management table (edit/hide/delete); auth/roles/approval from M2. Catalog shows vendor base prices only until M4 adds personalized prices.
 - **Environment verified:** Node.js `v22.23.4`, npm `10.9.9`, npx available, git configured (`Toastu`). Angular CLI 22.3.1 available locally in `frontend/node_modules` (scaffolded via npx; no global `ng` needed). Docker not installed/needed. npm registry reachable.
-- **Versions installed:** Angular 22.3.x / Material 22.3.3 / Vitest 5 via Angular CLI; Express 5.3 / TypeScript 6 / better-sqlite3 / Socket.IO / bcryptjs / jsonwebtoken / zod / Vitest 5 / ESLint 10 backend.
-- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 local commit `7205bab` (docs); M1 local commit `d33f45a` (scaffolding); M2 local commit contains auth/roles.
+- **Versions installed:** Angular 22.3.x / Material 22.3.3 / Vitest 5 via Angular CLI; Express 5.3 / TypeScript 6 / better-sqlite3 / Socket.IO / bcryptjs / jsonwebtoken / zod / multer / Vitest 5 / ESLint 10 backend.
+- **Git:** local commits only; remote `origin` is broken/private and must not be pushed/touched. M0 `7205bab`; M1 `d33f45a`; M2 `60fdb41`; M3 local commit contains shops/catalog/media.
 
 ## Milestone status
 
@@ -18,8 +18,8 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 | M0 — Context bootstrap | ✅ Complete | `AGENTS.md`, `SPEC.md`, `PROGRESS.md`, `MENTAL_MAP.md`, `README.md`; local commit |
 | M1 — Foundation and scaffolding | ✅ Complete | Angular 22 shell + backend Express/SQLite/Socket.IO/storage/mail skeleton; health/proxy verified; tests/lint/typecheck/build pass |
 | M2 — Auth, roles, vendor approval, admin seed | ✅ Complete | Auth API + JWT/bcryptjs + role/approval middleware + seed admin + heartbeat + email templates; Angular auth pages/guards/interceptor |
-| M3 — Shops, catalog, media storage | ⬜ Not started | Next: vendor shop/listing CRUD + logo/cover uploads, catalog/shop/listing APIs & pages, admin shop list, multer + validation |
-| M4 — Personalized pricing engine + live updates | ⬜ Not started | |
+| M3 — Shops, catalog, media storage | ✅ Complete | Vendor shop/listing CRUD + logo/cover uploads; catalog filters/detail; admin shops table; storage cleanup; multer validation |
+| M4 — Personalized pricing engine + live updates | ⬜ Not started | Next: PricingEngine/luck/pity persistence, price roll scheduler, Socket.IO auth + `price:updated`, price UI/heartbeat client |
 | M5 — Cart, locks, checkout, orders, real-time, email | ⬜ Not started | |
 | M6 — Admin operations, vendor orders, polish | ⬜ Not started | |
 | M7 — Final QA, documentation, polish | ⬜ Not started | |
@@ -57,13 +57,24 @@ Living status dashboard. Update after every meaningful change. See `SPEC.md` for
 - [x] `npm run seed` verified locally (created then reported existing admin)
 - [x] Local commit (no push)
 
-### M3 checklist (next)
-- [ ] Install/configure `multer` (memory storage) for backend image uploads
-- [ ] Shop + listing repositories/services/routes; vendor ownership checks; admin shop list/edit/delete; zod validation
-- [ ] Logo/cover upload endpoints using StorageService; replace deletes old file; static `/uploads` works
-- [ ] Catalog endpoints `/api/shops`, `/api/shops/:id`, `/api/listings`, `/api/listings/:id` (auth; initial pricing placeholder until M4)
-- [ ] Angular catalog/shop/listing pages, vendor dashboard shop/listing forms + image upload/preview, admin shops table; guards/routes
-- [ ] Seed demo shops/listings optional; unit tests backend/frontend; docs update; local commit
+### M3 checklist (complete)
+- [x] Installed/configured `multer` memory storage with MIME/size filter + error mapping
+- [x] Shop/Listing repositories + ShopService/ListingService; vendor ownership checks; zod validation for shop/listing/catalog query
+- [x] Vendor routes `/api/vendor/shop` (GET/POST/PATCH/logo), `/api/vendor/listings` (GET/POST/PATCH/DELETE/cover)
+- [x] Catalog routes `/api/shops`, `/api/shops/:id`, `/api/listings` (search/platform/shopId), `/api/listings/:id` (auth required; base price only, no pricing yet)
+- [x] Admin routes `/api/admin/shops` (GET with owner info, PATCH, DELETE) with cascade + image cleanup
+- [x] Logo/cover uploads via StorageService, replacement deletes old file, static `/uploads` serving verified
+- [x] Angular catalog search/filter page, shop detail, listing detail, shared ListingCard + MoneyPipe, vendor dashboard (shop/listings/logo/cover), admin shops page; routes/guards/toolbar links
+- [x] Tests: backend 9 files / 30 tests pass; frontend 5 files / 15 tests pass; lint/typecheck/build pass both
+- [x] Local commit (no push)
+
+### M4 checklist (next)
+- [ ] PricingEngine (pure, deterministic with RandomSource): formula, margin tiers/luck interpolation, forced pity, computePrice rounding/min 1 cent
+- [ ] PricingService: ensureUserPrices, per-user+listing roll persistence/history (last 100), 60s scheduler for connected users, purchase/inactivity resets helper
+- [ ] Socket.IO auth handshake + rooms (`user:{id}`, `catalog`) + `price:updated` emission; reject invalid tokens
+- [ ] Catalog/shop/listing responses include personalized price breakdown + luckFactor/pityCount; recent price-history endpoint
+- [ ] Angular EngagementService visible-tab heartbeat service (15s), RealtimeService Socket.IO client, catalog/listing live price signals, price breakdown/luck/pity UI
+- [ ] Backend pricing unit tests (all rules/boundaries/seeded RNG) + socket/API tests; frontend tests; docs update; local commit
 
 ## Active bugs
 
@@ -92,6 +103,11 @@ _None._
 - Registration email templates implemented: `welcome` (customer) and `vendor_pending` (vendor); order confirmation arrives in M5. Registration awaits mail outbox write (local, deterministic).
 - `/api/auth/me` response shape is `{ user, luck: { accumulatedActiveSeconds, luckFactor, lastAccessAt } }`; register/login return `{ token, user }`; heartbeat returns the luck summary object.
 - Pending/rejected vendors can authenticate and call `/auth/me`, `/engagement/heartbeat`; vendor API routes enforce `requireApprovedVendor` (403 `VENDOR_NOT_APPROVED`).
+- Catalog API response shapes: `GET /api/shops -> {shops}`, `GET /api/shops/:id -> {shop, listings}`, `GET /api/listings -> {listings}` (embeds `shop {id,name,logoUrl}`), `GET /api/listings/:id -> {listing}`; vendor mutations return `{shop}`/`{listing}` (delete 204); admin `/api/admin/shops` returns `{shops}` with `owner`.
+- Catalog endpoints currently return `basePriceCents` only (no personalized `price` field yet); frontend shows base price and a note until M4. No Socket.IO events emitted yet (M4/M5/M6). Admin UI currently only `/admin/shops`; account management/dev mailbox arrive M6.
+- Image uploads: JPEG/PNG/WebP only (MIME checked in multer + StorageService), max 2 MB, stored in memory during request; invalid type/size/empty returns 400 with `UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`FILE_REQUIRED`. Vendor forms input base price in EUR and convert to integer cents client-side before sending (server validates cents > 0).
+- Vendor base price/stock edits do not yet recalculate/refresh personalized prices or emit realtime catalog events; M4 scheduler & M6 realtime events will cover updates. Vendor deletion removes cover files; admin shop deletion removes logo + covers.
+- Catalog search uses SQLite `instr(lower(title), lower(?))` substring match; listings from inactive shops or inactive listings are hidden from catalog/shop detail/listing detail.
 
 ## Decision log
 
@@ -104,9 +120,10 @@ _None._
 | 2026-12-15 | README must not list documentation markdown files. No presentation/team-ownership content. |
 | 2026-12-15 | M1 implementation: Angular 22.3 + Material 22.3.3 (Vitest via CLI, ESLint via angular-eslint 22), Express 5 + TS 6 NodeNext; local storage adapter and SQLite outbox mailer implemented in foundation; full v1 DB schema included in migration 1. |
 | 2026-12-15 | M2 implementation: JWT (7d) + bcryptjs; customer auto-approved, vendor PENDING; `REJECTED`/inactive blocked at login/token auth; zod validation in auth service; trimmed/lowercased email and case-insensitive unique checks; admin seed defaults `admin` / `admin@onestopshop.local` / `Admin123!`; registration emails `welcome`/`vendor_pending`. Frontend auth landing route `/catalog` (pending/rejected vendors → `/pending-approval`). |
+| 2026-12-15 | M3 implementation: one shop per vendor; admin shop list includes owner summary; vendor ownership violations return 403; multer memory upload + StorageService MIME/size validation; replacement/deletion best-effort cleans old files; catalog hides inactive shops/listings; search server-side substring; frontend uses MoneyPipe for EUR display and ListingCard component; admin shop UI at `/admin/shops`. |
 
 ## Next actions
 
-1. Start M3: install `multer`; implement shop/listing repositories, services, routes with ownership and admin permissions.
-2. Add image upload endpoints using `StorageService` + old-file cleanup; catalog/shop/listing read APIs.
-3. Build Angular catalog/shop/listing pages, vendor dashboard, admin shops table; add tests; update docs; local commit.
+1. Start M4: implement PricingEngine + PricingService + price history/pruning + scheduler; wire engagement resets into pricing.
+2. Add Socket.IO JWT handshake/rooms and `price:updated`; include personalized price breakdown in catalog/shop/listing APIs + price history.
+3. Build Angular heartbeat + socket services and listing price/luck/pity UI; add deterministic pricing tests/socket tests; update docs; local commit.

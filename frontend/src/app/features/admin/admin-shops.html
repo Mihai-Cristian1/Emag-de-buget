@@ -1,0 +1,103 @@
+<section class="admin-page">
+  <header class="page-header">
+    <h1>Manage shops</h1>
+    <p>View, edit, hide, or delete vendor shops across the catalog.</p>
+  </header>
+
+  @if (actionError(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      @if (loading()) {
+        <div class="state-panel"><mat-spinner diameter="32"></mat-spinner><span>Loading shops…</span></div>
+      } @else if (errorMessage(); as message) {
+        <div class="state-panel">
+          <p class="form-error" role="alert">{{ message }}</p>
+          <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+        </div>
+      } @else if (shops().length === 0) {
+        <p class="hint">No shops have been created yet.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Shop</th>
+                <th>Owner</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (shop of shops(); track shop.id) {
+                <tr>
+                  <td>
+                    <div class="shop-cell">
+                      @if (shop.logoUrl) {
+                        <img [src]="shop.logoUrl" [alt]="shop.name + ' logo'" />
+                      } @else {
+                        <div class="logo-placeholder" aria-hidden="true">{{ shop.name.charAt(0) }}</div>
+                      }
+                      <div>
+                        <strong>{{ shop.name }}</strong>
+                        <p>{{ shop.description || 'No description' }}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    {{ shop.owner.username }}
+                    <br />
+                    <span class="muted">{{ shop.owner.email }}</span>
+                  </td>
+                  <td>
+                    <span class="badge" [class.badge-muted]="!shop.isActive">
+                      {{ shop.isActive ? 'Active' : 'Hidden' }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button mat-stroked-button type="button" (click)="startEdit(shop)">Edit</button>
+                      <button mat-stroked-button type="button" (click)="toggleActive(shop)">
+                        {{ shop.isActive ? 'Hide' : 'Show' }}
+                      </button>
+                      <button mat-stroked-button type="button" (click)="deleteShop(shop)">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  @if (editingShopId() !== null) {
+    <mat-card appearance="outlined" class="edit-card">
+      <mat-card-header>
+        <mat-card-title>Edit shop</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <form [formGroup]="editForm" (ngSubmit)="saveEdit()" class="edit-form" novalidate>
+          <mat-form-field appearance="outline">
+            <mat-label>Shop name</mat-label>
+            <input matInput formControlName="name" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Description</mat-label>
+            <textarea matInput formControlName="description" rows="3"></textarea>
+          </mat-form-field>
+          <mat-checkbox formControlName="isActive">Visible in catalog</mat-checkbox>
+          <div class="row-actions">
+            <button mat-flat-button type="submit" [disabled]="saving()">
+              {{ saving() ? 'Saving…' : 'Save changes' }}
+            </button>
+            <button mat-stroked-button type="button" (click)="cancelEdit()">Cancel</button>
+          </div>
+        </form>
+      </mat-card-content>
+    </mat-card>
+  }
+</section>

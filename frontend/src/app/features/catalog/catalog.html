@@ -1,19 +1,60 @@
-<section class="catalog-placeholder">
-  <mat-card appearance="outlined">
-    <mat-card-header>
-      <mat-card-title>Catalog</mat-card-title>
-      <mat-card-subtitle>Shops, game listings, and personalized prices are coming next.</mat-card-subtitle>
-    </mat-card-header>
-    <mat-card-content>
-      @if (auth.currentUser(); as user) {
-        <p>
-          Signed in as <strong>{{ user.username }}</strong> ({{ user.role }}, {{ user.approvalStatus }}).
-        </p>
+<section class="catalog-page">
+  <header class="page-header">
+    <h1>Catalog</h1>
+    <p>Browse game keys from approved vendor shops.</p>
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="applyFilters()" class="filter-bar">
+    <mat-form-field appearance="outline" class="search-field">
+      <mat-label>Search games</mat-label>
+      <input matInput formControlName="search" placeholder="Game title…" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Platform</mat-label>
+      <mat-select formControlName="platform">
+        <mat-option value="">All platforms</mat-option>
+        @for (platform of platforms; track platform) {
+          <mat-option [value]="platform">{{ platformLabels[platform] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Shop</mat-label>
+      <mat-select formControlName="shopId">
+        <mat-option value="">All shops</mat-option>
+        @for (shop of shops(); track shop.id) {
+          <mat-option [value]="shop.id.toString()">{{ shop.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <div class="filter-actions">
+      <button mat-flat-button type="submit">Apply</button>
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear</button>
+    </div>
+  </form>
+
+  @if (loading()) {
+    <div class="state-panel" aria-live="polite">
+      <mat-spinner diameter="36" aria-label="Loading listings"></mat-spinner>
+      <span>Loading listings…</span>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="state-panel">
+      <p class="error-text" role="alert">{{ message }}</p>
+      <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else if (listings().length === 0) {
+    <div class="state-panel">
+      <p>No listings match your filters.</p>
+    </div>
+  } @else {
+    <div class="listing-grid">
+      @for (listing of listings(); track listing.id) {
+        <app-listing-card [listing]="listing" />
       }
-      <p class="hint">
-        Authentication, roles, and vendor approval are in place. The catalog and shops will be
-        added in the next milestone.
-      </p>
-    </mat-card-content>
-  </mat-card>
+    </div>
+  }
 </section>

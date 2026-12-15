@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { StorageError } from '../storage/StorageService';
 
 export class AppError extends Error {
   readonly statusCode: number;
@@ -35,6 +36,16 @@ export function errorHandler(
         code: err.code,
         message: err.message,
         ...(err.details === undefined ? {} : { details: err.details }),
+      },
+    });
+    return;
+  }
+
+  if (err instanceof StorageError) {
+    res.status(400).json({
+      error: {
+        code: err.code,
+        message: err.message,
       },
     });
     return;

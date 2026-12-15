@@ -1,0 +1,40 @@
+<section class="shop-page">
+  <a mat-button routerLink="/catalog" class="back-link">← Back to catalog</a>
+
+  @if (loading()) {
+    <div class="state-panel" aria-live="polite">
+      <mat-spinner diameter="36" aria-label="Loading shop"></mat-spinner>
+      <span>Loading shop…</span>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="state-panel">
+      <p class="error-text" role="alert">{{ message }}</p>
+      <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else if (shop(); as shop) {
+    <mat-card appearance="outlined" class="shop-header">
+      <mat-card-content class="shop-header-content">
+        @if (shop.logoUrl) {
+          <img class="shop-logo" [src]="shop.logoUrl" [alt]="shop.name + ' logo'" />
+        } @else {
+          <div class="shop-logo placeholder" aria-hidden="true">{{ shop.name.charAt(0) }}</div>
+        }
+        <div>
+          <h1>{{ shop.name }}</h1>
+          <p class="shop-description">{{ shop.description || 'This shop has not added a description yet.' }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <h2 class="listings-heading">Listings ({{ listings().length }})</h2>
+    @if (listings().length === 0) {
+      <p class="empty-state">This shop does not have any active listings right now.</p>
+    } @else {
+      <div class="listing-grid">
+        @for (listing of listings(); track listing.id) {
+          <app-listing-card [listing]="listing" />
+        }
+      </div>
+    }
+  }
+</section>

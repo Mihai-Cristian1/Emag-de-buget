@@ -1,0 +1,30 @@
+<mat-card appearance="outlined" class="listing-card">
+  <a class="listing-image" [routerLink]="['/listings', listing().id]">
+    @if (listing().coverImageUrl) {
+      <img [src]="listing().coverImageUrl" [alt]="listing().title + ' cover'" />
+    } @else {
+      <span class="cover-placeholder">{{ platformLabels[listing().platform] }}</span>
+    }
+  </a>
+
+  <mat-card-content>
+    <div class="card-title-row">
+      <h2>{{ listing().title }}</h2>
+      <span class="platform-tag">{{ platformLabels[listing().platform] }}</span>
+    </div>
+    <p class="shop-line">
+      <a [routerLink]="['/shops', listing().shop.id]">{{ listing().shop.name }}</a>
+    </p>
+    <div class="price-row">
+      <span class="price-label">Base price</span>
+      <strong>{{ listing().basePriceCents | money }}</strong>
+    </div>
+    <p class="stock" [class.out-of-stock]="listing().stock === 0">
+      {{ listing().stock > 0 ? listing().stock + ' in stock' : 'Out of stock' }}
+    </p>
+  </mat-card-content>
+
+  <mat-card-actions>
+    <a mat-button [routerLink]="['/listings', listing().id]">View details</a>
+  </mat-card-actions>
+</mat-card>

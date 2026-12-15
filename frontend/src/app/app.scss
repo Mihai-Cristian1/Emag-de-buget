@@ -30,6 +30,15 @@
   letter-spacing: 0.01em;
 }
 
+.nav-link {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.nav-link:hover,
+.nav-link:focus-visible {
+  color: var(--mat-sys-on-surface);
+}
+
 .toolbar-spacer {
   flex: 1;
 }

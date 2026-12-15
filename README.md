@@ -73,7 +73,7 @@ After seeding, you can log in locally with the default admin account:
 - **Email or username:** `admin` (email `admin@onestopshop.local`)
 - **Password:** `Admin123!`
 
-Override the seeded admin via `SEED_ADMIN_USERNAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` before running `npm run seed`. Customers can self-register; vendor registrations wait for admin approval.
+Override the seeded admin via `SEED_ADMIN_USERNAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` before running `npm run seed`. Customers can self-register; vendor registrations wait for admin approval. Approved vendors can open the **Vendor** page from the toolbar to create their shop and listings; administrators can manage shops at **Admin shops**. Uploaded logos/covers are limited to JPEG/PNG/WebP up to 2 MB and stored locally under `backend/uploads/`.
 
 Start the frontend in another terminal:
 
@@ -131,8 +131,8 @@ All variables are optional for local development and documented in `backend/.env
 
 ## Current status
 
-Milestone M2 (authentication and roles) is complete: email/username + password registration and login, JWT sessions, customer/vendor/admin roles, vendor approval gates, seeded admin account, active-time heartbeat endpoint, registration emails in the local outbox, and Angular login/register/pending-approval pages with route guards.
+Milestone M3 (shops, catalog, media storage) is complete: approved vendors can create/edit their shop, upload a logo, manage listings with base prices/stock/covers, and delete listings; customers can browse the catalog with search/platform/shop filters, open shop and listing detail pages, and see base prices; administrators can list, edit, hide, and delete shops. Images are validated and stored through the local storage service.
 
-Next milestones add shop/catalog management and image uploads, the personalized pricing engine, cart/checkout/orders with real-time updates and emails, admin operations, and final polish. Default seeded accounts and demo data will be documented here as they are added.
+Next milestones add the personalized randomized pricing engine with live price updates and luck/pity UI, cart/checkout/orders with price locks and confirmation emails, admin user management and dev mailbox, real-time synchronization for all changes, and final polish.
 
-Backend tests currently cover health, migrations, storage, mail, pricing config, auth/roles, heartbeat/luck resets, and admin seeding. Frontend tests cover the shell, health card, auth service, and route guards.
+Backend tests cover health, migrations, storage, mail, pricing config, auth/roles, heartbeat/luck resets, admin seeding, and shop/listing/catalog/admin/media flows. Frontend tests cover the shell, health card, auth service, route guards, and catalog page.

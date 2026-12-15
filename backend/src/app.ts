@@ -4,6 +4,9 @@ import type { AppContext } from './context';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 import { createAuthRouter } from './routes/authRoutes';
 import { createEngagementRouter } from './routes/engagementRoutes';
+import { createCatalogRouter } from './routes/catalogRoutes';
+import { createVendorRouter } from './routes/vendorRoutes';
+import { createAdminRouter } from './routes/adminRoutes';
 
 export function createApp(context: AppContext): Express {
   const app = express();
@@ -28,6 +31,9 @@ export function createApp(context: AppContext): Express {
 
   app.use('/api/auth', createAuthRouter(context));
   app.use('/api/engagement', createEngagementRouter(context));
+  app.use('/api/vendor', createVendorRouter(context));
+  app.use('/api/admin', createAdminRouter(context));
+  app.use('/api', createCatalogRouter(context));
 
   app.use('/api', notFoundHandler);
   app.use(notFoundHandler);

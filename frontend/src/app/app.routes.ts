@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
 import {
+  approvedVendorGuard,
   authGuard,
   guestGuard,
   pendingApprovalGuard,
+  roleGuard,
 } from './core/auth/auth.guards';
 
 export const routes: Routes = [
@@ -13,7 +15,8 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    loadComponent: () => import('./features/auth/login/login').then((component) => component.LoginPage),
+    loadComponent: () =>
+      import('./features/auth/login/login').then((component) => component.LoginPage),
   },
   {
     path: 'register',
@@ -34,6 +37,34 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/catalog/catalog').then((component) => component.CatalogPage),
+  },
+  {
+    path: 'shops/:id',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/shop-detail/shop-detail').then((component) => component.ShopDetailPage),
+  },
+  {
+    path: 'listings/:id',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/listing-detail/listing-detail').then(
+        (component) => component.ListingDetailPage,
+      ),
+  },
+  {
+    path: 'vendor',
+    canActivate: [approvedVendorGuard],
+    loadComponent: () =>
+      import('./features/vendor/vendor-dashboard').then(
+        (component) => component.VendorDashboardPage,
+      ),
+  },
+  {
+    path: 'admin/shops',
+    canActivate: [roleGuard('ADMIN')],
+    loadComponent: () =>
+      import('./features/admin/admin-shops').then((component) => component.AdminShopsPage),
   },
   {
     path: '**',

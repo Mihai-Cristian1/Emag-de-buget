@@ -1,0 +1,56 @@
+<section class="listing-page">
+  <a mat-button routerLink="/catalog" class="back-link">← Back to catalog</a>
+
+  @if (loading()) {
+    <div class="state-panel" aria-live="polite">
+      <mat-spinner diameter="36" aria-label="Loading listing"></mat-spinner>
+      <span>Loading listing…</span>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="state-panel">
+      <p class="error-text" role="alert">{{ message }}</p>
+      <button mat-stroked-button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else if (listing(); as listing) {
+    <div class="detail-layout">
+      <mat-card appearance="outlined" class="cover-card">
+        @if (listing.coverImageUrl) {
+          <img [src]="listing.coverImageUrl" [alt]="listing.title + ' cover'" />
+        } @else {
+          <div class="cover-placeholder">{{ platformLabels[listing.platform] }}</div>
+        }
+      </mat-card>
+
+      <mat-card appearance="outlined" class="info-card">
+        <mat-card-header>
+          <mat-card-title>{{ listing.title }}</mat-card-title>
+          <mat-card-subtitle>
+            <a [routerLink]="['/shops', listing.shop.id]">{{ listing.shop.name }}</a>
+            · {{ platformLabels[listing.platform] }}
+          </mat-card-subtitle>
+        </mat-card-header>
+
+        <mat-card-content>
+          <p class="description">
+            {{ listing.description || 'No description provided by the vendor.' }}
+          </p>
+
+          <div class="price-panel">
+            <div class="price-row">
+              <span>Vendor base price</span>
+              <strong>{{ listing.basePriceCents | money }}</strong>
+            </div>
+            <p class="price-note">
+              Your personalized price (base + tax + randomized margin) and live luck/pity updates
+              will appear here in the pricing milestone.
+            </p>
+          </div>
+
+          <p class="stock-line" [class.out-of-stock]="listing.stock === 0">
+            {{ listing.stock > 0 ? listing.stock + ' keys available' : 'Currently out of stock' }}
+          </p>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  }
+</section>
