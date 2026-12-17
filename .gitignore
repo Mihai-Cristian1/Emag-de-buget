@@ -23,3 +23,11 @@ npm-debug.log*
 .idea/
 .vscode/*
 !frontend/.vscode/
+
+AGENTS.md
+DOCS-GENERAL.md
+MENTAL_MAP.md
+PROGRESS.md
+REQUIREMENTS.md
+SPEC.md
+
